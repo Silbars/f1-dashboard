@@ -91,12 +91,21 @@ function GrandPrixTable({ season, rounds }: { season: number; rounds: OverviewRo
     <>
     <div className="space-y-2 md:hidden">
       {rounds.map((r) => (
-        <Link key={r.round} to={`/results/${season}/${r.round}`} className="flex min-h-14 items-center justify-between gap-4 rounded-lg bg-zinc-900/60 px-4 py-3 ring-1 ring-zinc-800 hover:ring-zinc-600">
-          <span className="min-w-0">
-            <span className="block truncate font-medium">{r.raceName}</span>
-            <span className="block text-xs text-zinc-500">R{r.round} · {r.date ? dayFormat.format(new Date(r.date)) : 'Date unknown'}</span>
+        <Link key={r.round} to={`/results/${season}/${r.round}`} className="block min-h-14 rounded-lg bg-zinc-900/60 px-4 py-3 ring-1 ring-zinc-800 hover:ring-zinc-600">
+          <span className="flex items-start justify-between gap-4">
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{r.raceName}</span>
+              <span className="block text-xs text-zinc-500">R{r.round} · {r.country} · {r.date ? dayFormat.format(new Date(r.date)) : 'Date unknown'}</span>
+            </span>
+            <span className="min-w-0 max-w-[48%] text-right text-sm break-words">
+              <span className="block text-xs text-zinc-500">Winner</span>
+              {r.winner?.name ?? 'Winner pending'}
+            </span>
           </span>
-          <span className="shrink-0 text-right text-sm">{r.winner?.name ?? 'Winner pending'}</span>
+          <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400">
+            <span><span className="text-zinc-500">Pole:</span> {r.poleman?.name ?? '-'}</span>
+            {showSprint && <span><span className="text-zinc-500">Sprint winner:</span> {r.hasSprint ? (r.sprintWinner?.name ?? '-') : '—'}</span>}
+          </span>
         </Link>
       ))}
     </div>

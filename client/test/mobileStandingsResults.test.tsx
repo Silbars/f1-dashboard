@@ -36,7 +36,7 @@ const cards: DriverCard[] = [
 const overview: SeasonOverview = {
   season: 2025,
   rounds: [
-    { round: 1, raceName: 'Alpha Grand Prix', country: 'A', date: '2025-03-01', hasSprint: false, poleman: null, winner: { driverId: 'long-name', code: 'LNG', name: 'A Very Long Driver Name', colour: null }, sprintWinner: null },
+    { round: 1, raceName: 'Alpha Grand Prix', country: 'A', date: '2025-03-01', hasSprint: true, poleman: { driverId: 'second', code: 'SEC', name: 'Second Driver', colour: null }, winner: { driverId: 'long-name', code: 'LNG', name: 'A Very Long Driver Name', colour: null }, sprintWinner: { driverId: 'second', code: 'SEC', name: 'Second Driver', colour: null } },
     { round: 2, raceName: 'Beta Grand Prix', country: 'B', date: '2025-03-08', hasSprint: false, poleman: null, winner: null, sprintWinner: null },
   ],
   drivers: [
@@ -82,5 +82,14 @@ describe('mobile standings and results', () => {
     expect(html).toContain('A Very Long Driver Name');
     expect(html).toContain('Season matrix');
     expect(html).toContain('<details');
+  });
+
+  it('keeps secondary result metadata available in the mobile result card', () => {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/results?season=2025']}><SeasonResultsPage /></MemoryRouter>);
+    const mobile = html.slice(html.indexOf('md:hidden'), html.indexOf('hidden overflow-x-auto'));
+    expect(mobile).toContain('A');
+    expect(mobile).toContain('Second Driver');
+    expect(mobile).toContain('Pole');
+    expect(mobile).toContain('Sprint winner');
   });
 });
