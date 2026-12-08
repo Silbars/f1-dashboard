@@ -76,6 +76,10 @@ function writeCollapsed(collapsed: boolean): void {
   }
 }
 
+export function closeMenuOnNavigation(closeMenu: () => void): () => void {
+  return () => closeMenu();
+}
+
 /** Render's free tier sleeps; the first request can take about a minute. */
 function WakingBanner() {
   const fetching = useIsFetching() > 0;
@@ -251,7 +255,7 @@ export function Layout({ account }: { account?: ReactNode }) {
               ))}
             </select>
           </label>
-          <div>{account}</div>
+          <div onClick={closeMenuOnNavigation(closeMenu)}>{account}</div>
         </div>
       </aside>
 
