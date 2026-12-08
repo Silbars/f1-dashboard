@@ -16,6 +16,7 @@ describe('Content-Security-Policy', () => {
     expect(csp).toContain("connect-src 'self' https://api.mapbox.com https://*.tiles.mapbox.com https://events.mapbox.com");
     expect(csp).toContain("worker-src 'self' blob:");
     expect(csp).toContain("child-src 'self' blob:");
-    expect(csp).toContain("img-src 'self' data: blob:");
+    const imgSrc = csp.split(';').map((directive) => directive.trim()).find((directive) => directive.startsWith('img-src '))?.split(' ').slice(1) ?? [];
+    expect(imgSrc).toEqual(["'self'", 'data:', 'blob:', 'https://media.formula1.com']);
   });
 });
