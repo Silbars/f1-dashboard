@@ -1,6 +1,6 @@
 import type { ReplayEvent } from '@f1/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { StrategyTimeline } from '../features/replay/StrategyTimeline';
 import { TrackMap } from '../features/replay/TrackMap';
@@ -67,6 +67,17 @@ export function clampReplaySeek(position: number, delta: number, duration: numbe
   return Math.min(Math.max(position + delta, 0), duration);
 }
 
+export function replayKeyboardAction({ code, key, nativeControl, playing, position, duration }: {
+  code: string; key: string; nativeControl: boolean; playing: boolean; position: number; duration: number;
+}): { type: 'play' | 'pause' } | { type: 'seek'; position: number } | null {
+  if (nativeControl) return null;
+  if (code === 'Space') return { type: playing ? 'pause' : 'play' };
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    return { type: 'seek', position: clampReplaySeek(position, key === 'ArrowLeft' ? -10_000 : 10_000, duration) };
+  }
+  return null;
+}
+
 export function PlaybackControls({ duration, position, playing, speed, onPlay, onPause, onSeek, onSpeed }: {
   duration: number; position: number; playing: boolean; speed: number;
   onPlay: () => void; onPause: () => void; onSeek: (position: number) => void; onSpeed: (speed: number) => void;
@@ -75,18 +86,19 @@ export function PlaybackControls({ duration, position, playing, speed, onPlay, o
     <button type="button" onClick={() => onSeek(clampReplaySeek(position, -10_000, duration))} aria-label="10 seconds back" className="min-h-11 rounded bg-zinc-800 px-3 py-1.5 text-sm hover:bg-zinc-700">−10s</button>
     <button type="button" onClick={playing ? onPause : onPlay} className="min-h-11 min-w-20 rounded bg-accent px-3 py-1.5 font-medium text-accent-ink">{playing ? 'Pause' : 'Play'}</button>
     <button type="button" onClick={() => onSeek(clampReplaySeek(position, 10_000, duration))} aria-label="10 seconds forward" className="min-h-11 rounded bg-zinc-800 px-3 py-1.5 text-sm hover:bg-zinc-700">+10s</button>
-    <div role="group" aria-label="Playback speed" className="flex gap-1">{SPEEDS.map((x) => <button key={x} type="button" aria-pressed={speed === x} onClick={() => onSpeed(x)} className="min-h-11 rounded bg-zinc-800 px-2 py-1 font-mono text-sm">{x}×</button>)}</div>
+    <div role="group" aria-label="Playback speed" className="flex gap-1">{SPEEDS.map((x) => <button key={x} type="button" aria-pressed={speed === x} onClick={() => onSpeed(x)} className={`min-h-11 rounded px-2 py-1 font-mono text-sm ${speed === x ? 'bg-accent text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}>{x}×</button>)}</div>
     <input type="range" aria-label="Replay position" min={0} max={duration} step={1000} value={Math.round(position)} onChange={(e) => onSeek(Number(e.target.value))} className="min-w-40 flex-1 accent-accent" />
     <span className="font-mono text-sm tabular-nums">{formatClock(position)} / {formatClock(duration)}</span>
   </div>;
 }
 
-export function ReplayPanels({ timing, raceControl, strategy }: { timing: ReactNode; raceControl: ReactNode; strategy: ReactNode }) {
-  const [active, setActive] = useState('timing');
-  const panels = [['timing', 'Timing', timing], ['race-control', 'Race Control', raceControl], ['strategy', 'Tyre Strategy', strategy]] as const;
-  return <div><div role="tablist" aria-label="Replay panels">
-    {panels.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={active === id} onClick={() => setActive(id)}>{label}</button>)}
-  </div>{panels.map(([id, , content]) => <div key={id} role="tabpanel" hidden={active !== id}>{content}</div>)}</div>;
+export function ReplayPanels({ active, onChange }: { active: 'timing' | 'race-control' | 'strategy'; onChange: (panel: 'timing' | 'race-control' | 'strategy') => void }) {
+  const panels = [['timing', 'Timing'], ['race-control', 'Race Control'], ['strategy', 'Tyre Strategy']] as const;
+  return <div role="tablist" aria-label="Replay panels" className="mb-3 grid grid-cols-3 gap-1 lg:hidden">
+    {panels.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={active === id} onClick={() => onChange(id)} className={`min-h-11 rounded px-2 text-sm ${active === id ? 'bg-accent text-accent-ink' : 'bg-zinc-800'}`}>
+      {label}
+    </button>)}
+  </div>;
 }
 
 export default function ReplayPage() {
@@ -96,7 +108,7 @@ export default function ReplayPage() {
   return <ReplayView key={key} sessionKey={key} />;
 }
 
-function ReplayView({ sessionKey }: { sessionKey: number }) {
+export function ReplayView({ sessionKey }: { sessionKey: number }) {
   const r = useReplay(sessionKey);
   const { meta, track, state, board, events, buffering, error, buffer, play, pause, seek } = r;
   const [selected, setSelected] = useState<number | null>(null);
@@ -135,14 +147,15 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
     if (!meta) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
-      if (e.code === 'Space') {
+      const action = replayKeyboardAction({ code: e.code, key: e.key, nativeControl: Boolean(target.closest('input, button, select, textarea')), playing, position: tRef.current, duration });
+      if (!action) return;
+      if (action.type === 'play' || action.type === 'pause') {
         e.preventDefault();
-        if (playing) pause();
+        if (action.type === 'pause') pause();
         else play();
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      } else if (action.type === 'seek') {
         e.preventDefault();
-        seek(clampReplaySeek(tRef.current, e.key === 'ArrowLeft' ? -10_000 : 10_000, duration));
+        seek(action.position);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -197,13 +210,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
             {buffering && <p className="text-sm text-zinc-400">Buffering…</p>}
           </div>
 
-          <div role="tablist" aria-label="Replay panels" className="mb-3 grid grid-cols-3 gap-1 lg:hidden">
-            {([['timing', 'Timing'], ['race-control', 'Race Control'], ['strategy', 'Tyre Strategy']] as const).map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={activePanel === id} onClick={() => setActivePanel(id)} className={`min-h-11 rounded px-2 text-sm ${activePanel === id ? 'bg-accent text-accent-ink' : 'bg-zinc-800'}`}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <ReplayPanels active={activePanel} onChange={setActivePanel} />
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <div>
               <div className="mb-2 flex items-center justify-between gap-3 text-sm">
