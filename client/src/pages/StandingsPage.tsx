@@ -15,6 +15,22 @@ export default function StandingsPage({ kind }: { kind: 'drivers' | 'constructor
       <PageHeader title={`${season} ${title}`}>
         <SeasonSelect value={season} onChange={setSeason} />
       </PageHeader>
+      <nav aria-label="Championship standings" className="mb-6 flex gap-2 text-sm">
+        <Link
+          to={`/standings/drivers?season=${season}`}
+          aria-current={kind === 'drivers' ? 'page' : undefined}
+          className={`rounded px-3 py-2 ${kind === 'drivers' ? 'bg-accent text-accent-ink' : 'text-zinc-400 hover:text-white'}`}
+        >
+          Drivers
+        </Link>
+        <Link
+          to={`/standings/constructors?season=${season}`}
+          aria-current={kind === 'constructors' ? 'page' : undefined}
+          className={`rounded px-3 py-2 ${kind === 'constructors' ? 'bg-accent text-accent-ink' : 'text-zinc-400 hover:text-white'}`}
+        >
+          Constructors
+        </Link>
+      </nav>
       <QueryState q={q}>
         {(s) =>
           s.entries.length === 0 ? (
@@ -32,6 +48,7 @@ export default function StandingsPage({ kind }: { kind: 'drivers' | 'constructor
                     <th className="pr-3">Team</th>
                     <th className="pr-3 text-right">Wins</th>
                     <th className="pr-3 text-right">Points</th>
+                    <th className="text-right">Gap</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -45,6 +62,7 @@ export default function StandingsPage({ kind }: { kind: 'drivers' | 'constructor
                       </td>
                       <td className="pr-3 text-right">{e.wins}</td>
                       <td className="pr-3 text-right font-semibold">{e.points}</td>
+                      <td className="text-right text-zinc-400">{s.entries[0]!.points - e.points === 0 ? 'Leader' : `−${s.entries[0]!.points - e.points}`}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -93,6 +93,12 @@ function Charts({ data, season }: { data: SeasonOverview; season: number }) {
         </div>
       </div>
 
+      <label className="mb-3 flex items-center gap-3 text-sm text-zinc-300">
+        Round
+        <input type="range" aria-label="Round" min="0" max={n - 1} value={at} onChange={(e) => setSel(Number(e.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" />
+        <span className="tabular-nums text-zinc-400">R{rounds[at]!.round}</span>
+      </label>
+
       <div className="grid gap-4 lg:grid-cols-[1fr_17rem]">
         <div className="overflow-x-auto rounded-xl bg-zinc-900/40 p-3 ring-1 ring-white/10">
           <svg

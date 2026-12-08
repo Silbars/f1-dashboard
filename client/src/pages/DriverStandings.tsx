@@ -1,4 +1,5 @@
 import type { DriverCard, Standings } from '@f1/shared';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { cardBackground, Headshot, shortTeam } from '../components/PaddockCard';
 import { SeasonCharts } from '../components/SeasonCharts';
@@ -15,12 +16,16 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
   const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
   const byId = new Map((cards.data?.data ?? []).map((d) => [d.driverId, d]));
   const leader = s.entries[0]!.points;
+  const [showTrends, setShowTrends] = useState(false);
 
   return (
     <>
-      <div className="mb-12">
-        <SeasonCharts season={season} />
+      <div className="mb-6">
+        <button type="button" className="rounded border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500" onClick={() => setShowTrends((visible) => !visible)} aria-expanded={showTrends}>
+          {showTrends ? 'Hide trends' : 'Show trends'}
+        </button>
       </div>
+      {showTrends && <div className="mb-12"><SeasonCharts season={season} /></div>}
       <p className="mb-6 text-sm text-zinc-400">
         After round {s.afterRound}. Bars show each driver’s points as a share of the leader’s.
       </p>
@@ -33,7 +38,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
             <th className="hidden pr-3 md:table-cell">Team</th>
             <th className="hidden pr-16 text-right sm:table-cell">Wins</th>
             <th className="w-28 pr-3 sm:w-64 sm:pr-16">Points</th>
-            <th className="hidden text-right sm:table-cell">Gap</th>
+            <th className="text-right">Gap</th>
           </tr>
         </thead>
         <tbody>
@@ -73,7 +78,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
                     />
                   </span>
                 </td>
-                <td className="hidden text-right text-zinc-400 sm:table-cell">{gap === 0 ? 'Leader' : `−${pts(gap)}`}</td>
+                <td className="text-right text-zinc-400">{gap === 0 ? 'Leader' : `−${pts(gap)}`}</td>
               </tr>
             );
           })}

@@ -88,7 +88,19 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 function GrandPrixTable({ season, rounds }: { season: number; rounds: OverviewRound[] }) {
   const showSprint = rounds.some((r) => r.hasSprint);
   return (
-    <div className="overflow-x-auto">
+    <>
+    <div className="space-y-2 md:hidden">
+      {rounds.map((r) => (
+        <Link key={r.round} to={`/results/${season}/${r.round}`} className="flex min-h-14 items-center justify-between gap-4 rounded-lg bg-zinc-900/60 px-4 py-3 ring-1 ring-zinc-800 hover:ring-zinc-600">
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{r.raceName}</span>
+            <span className="block text-xs text-zinc-500">R{r.round} · {r.date ? dayFormat.format(new Date(r.date)) : 'Date unknown'}</span>
+          </span>
+          <span className="shrink-0 text-right text-sm">{r.winner?.name ?? 'Winner pending'}</span>
+        </Link>
+      ))}
+    </div>
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[40rem] text-left text-sm">
         <caption className="sr-only">{season} Grand Prix results</caption>
         <thead>
@@ -120,6 +132,7 @@ function GrandPrixTable({ season, rounds }: { season: number; rounds: OverviewRo
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -261,7 +274,10 @@ export default function SeasonResultsPage() {
                 {data.drivers.length === 0 ? (
                   <p className="text-zinc-400">No results yet for {season}. They appear here after the first race.</p>
                 ) : (
-                  <Matrix data={data} season={season} />
+                  <details>
+                    <summary className="cursor-pointer rounded-lg px-3 py-3 text-sm font-semibold ring-1 ring-zinc-800 hover:ring-zinc-600">Season matrix</summary>
+                    <div className="pt-4"><Matrix data={data} season={season} /></div>
+                  </details>
                 )}
               </div>
             </div>
