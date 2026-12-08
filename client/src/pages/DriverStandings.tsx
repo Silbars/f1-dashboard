@@ -11,7 +11,7 @@ const EXPANDED = { fontStretch: '125%' } as const;
 /** Half points exist (shortened races), so trim float noise but keep one decimal when there is one. */
 const pts = (n: number) => String(Math.round(n * 10) / 10);
 
-export function DriverStandings({ s, season }: { s: Standings; season: number }) {
+export function DriverStandings({ s, season, parentHasStatus }: { s: Standings; season: number; parentHasStatus: boolean }) {
   // The standings carry no team colour or photo; the season's driver list does. Without it the page still works, in grey.
   const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
   const byId = new Map((cards.data?.data ?? []).map((d) => [d.driverId, d]));
@@ -25,7 +25,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
           {showTrends ? 'Hide trends' : 'Show trends'}
         </button>
       </div>
-      {showTrends && <div className="mb-12"><SeasonCharts season={season} /></div>}
+      {showTrends && <div className="mb-12"><SeasonCharts season={season} suppressStatus={parentHasStatus} /></div>}
       <p className="mb-6 text-sm text-zinc-400">
         After round {s.afterRound}. Bars show each driver’s points as a share of the leader’s.
       </p>

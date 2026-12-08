@@ -1,7 +1,7 @@
 import type { HomeData, SeasonOverview, StandingEntry } from '@f1/shared';
 import { Link } from 'react-router';
 import { Countdown } from '../components/Countdown';
-import { QueryState } from '../components/States';
+import { Loading, QueryState } from '../components/States';
 
 import { formatDateTime, SESSION_LABEL } from '../lib/format';
 import { useApi } from '../lib/useApi';
@@ -46,7 +46,7 @@ export default function HomePage() {
   const overview = useApi<SeasonOverview>(`/seasons/${new Date().getUTCFullYear()}/overview`);
   return (
     <div className="grid gap-8">
-      <QueryState q={q}>
+      <QueryState q={q} loading={<Loading variant="home" label="Loading race weekend…" />}>
         {(h) => (
           <div className="grid gap-6">
             <HomeRaceModule data={h} overview={overview.data?.data ?? null} />

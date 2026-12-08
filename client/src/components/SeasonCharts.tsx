@@ -3,7 +3,7 @@ import { type KeyboardEvent, type PointerEvent, useMemo, useState } from 'react'
 import { Link } from 'react-router';
 import { buildProgress, type Series } from '../lib/progress';
 import { useApi } from '../lib/useApi';
-import { QueryState } from './States';
+import { Loading, QueryState } from './States';
 
 type Metric = 'points' | 'position';
 
@@ -179,7 +179,9 @@ function Charts({ data, season }: { data: SeasonOverview; season: number }) {
   );
 }
 
-export function SeasonCharts({ season }: { season: number }) {
+export function SeasonCharts({ season, suppressStatus = false }: { season: number; suppressStatus?: boolean }) {
   const q = useApi<SeasonOverview>(`/seasons/${season}/overview`);
-  return <QueryState q={q}>{(data) => <Charts data={data} season={season} />}</QueryState>;
+  return <QueryState q={q} suppressStatus={suppressStatus} loading={<Loading variant="chart" label="Loading season trends…" />}>
+    {(data) => <Charts data={data} season={season} />}
+  </QueryState>;
 }

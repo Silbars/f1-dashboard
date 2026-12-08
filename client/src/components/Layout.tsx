@@ -80,8 +80,8 @@ export function closeMenuOnNavigation(closeMenu: () => void): () => void {
   return () => closeMenu();
 }
 
-/** Render's free tier sleeps; the first request can take about a minute. */
-function WakingBanner() {
+/** A slow request may be a cold start or a delayed source; the browser cannot tell them apart. */
+function SlowLoadingBanner() {
   const fetching = useIsFetching() > 0;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -92,7 +92,7 @@ function WakingBanner() {
   if (!slow) return null;
   return (
     <p role="status" className="bg-zinc-800 px-4 py-2 text-center text-sm">
-      Waking up the server… this can take up to a minute on the first visit.
+      Still loading Formula 1 data…
     </p>
   );
 }
@@ -264,7 +264,7 @@ export function Layout({ account }: { account?: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <WakingBanner />
+        <SlowLoadingBanner />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-10 md:py-10">
           <PageErrorBoundary key={pathname}>
             <Suspense fallback={<Loading />}>

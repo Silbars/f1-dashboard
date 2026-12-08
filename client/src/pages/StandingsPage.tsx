@@ -32,11 +32,11 @@ export default function StandingsPage({ kind }: { kind: 'drivers' | 'constructor
         </Link>
       </nav>
       <QueryState q={q}>
-        {(s) =>
+        {(s, stale) =>
           s.entries.length === 0 ? (
             <p className="text-zinc-400">No standings yet for {season}.</p>
           ) : kind === 'drivers' ? (
-            <DriverStandings s={s} season={season} />
+            <DriverStandings s={s} season={season} parentHasStatus={stale || q.isError} />
           ) : (
             <>
               <p className="mb-3 text-sm text-zinc-400">After round {s.afterRound}</p>
