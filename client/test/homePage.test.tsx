@@ -34,7 +34,45 @@ const overview = (winner: SeasonOverview['rounds'][number]['winner']): SeasonOve
   drivers: [],
 });
 
+const unsortedOverview: SeasonOverview = {
+  season: 2025,
+  rounds: [
+    {
+      round: 24,
+      raceName: 'Abu Dhabi Grand Prix',
+      country: 'UAE',
+      date: '2025-12-07T13:00:00Z',
+      hasSprint: false,
+      poleman: null,
+      winner: { driverId: 'max', code: 'VER', name: 'Max Verstappen', colour: null },
+      sprintWinner: null,
+    },
+    {
+      round: 23,
+      raceName: 'Qatar Grand Prix',
+      country: 'Qatar',
+      date: '2025-11-30T13:00:00Z',
+      hasSprint: false,
+      poleman: null,
+      winner: { driverId: 'lando', code: 'NOR', name: 'Lando Norris', colour: null },
+      sprintWinner: null,
+    },
+  ],
+  drivers: [],
+};
+
 describe('HomeRaceModule', () => {
+  it('chooses the winner from the greatest completed round, not array order', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <HomeRaceModule data={home(null)} overview={unsortedOverview} />
+      </MemoryRouter>,
+    );
+
+    expect(html).toContain('Max Verstappen');
+    expect(html).not.toContain('Lando Norris');
+  });
+
   it('leads with the next GP and exposes its weekend details and schedule action', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>

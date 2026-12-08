@@ -74,7 +74,10 @@ export default function HomePage() {
 }
 
 export function HomeRaceModule({ data, overview }: { data: HomeData; overview: SeasonOverview | null }) {
-  const latest = [...(overview?.rounds ?? [])].reverse().find((round) => round.winner);
+  const latest = (overview?.rounds ?? []).reduce<SeasonOverview['rounds'][number] | null>((current, round) => {
+    if (!round.winner) return current;
+    return !current || round.round > current.round ? round : current;
+  }, null);
   return (
     <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-6" aria-labelledby="race-weekend-heading">
       {data.nextSession ? (
