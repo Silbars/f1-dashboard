@@ -1,9 +1,8 @@
-import type { HomeData, StandingEntry } from '@f1/shared';
+import type { HomeData, SeasonOverview, StandingEntry } from '@f1/shared';
 import { Link } from 'react-router';
 import { Countdown } from '../components/Countdown';
-import { QueryState } from '../components/States';
-import { FlipWords } from '../components/motion/FlipWords';
-import { VelocityMarquee } from '../components/motion/VelocityMarquee';
+import { Loading, QueryState } from '../components/States';
+
 import { formatDateTime, SESSION_LABEL } from '../lib/format';
 import { useApi } from '../lib/useApi';
 
@@ -44,66 +43,25 @@ function Favourite({ label, entry }: { label: string; entry: StandingEntry | nul
 
 export default function HomePage() {
   const q = useApi<HomeData>('/home');
+  const overview = useApi<SeasonOverview>(`/seasons/${new Date().getUTCFullYear()}/overview`);
   return (
     <div className="grid gap-8">
-      <section aria-labelledby="home-title" className="grid gap-4">
-        <h1 id="home-title" className="font-stretch-[75%] text-5xl leading-[1.05] font-black tracking-tight sm:text-7xl">
-          Follow every <FlipWords words={['lap', 'overtake', 'pit stop', 'podium']} className="max-sm:block" />
-        </h1>
-        <p className="max-w-[60ch] text-zinc-400">Countdowns, standings and every race replay for the current season, in one place.</p>
-      </section>
-
-      <VelocityMarquee items={['Schedule', 'Standings', 'Race replays', 'Head-to-Head', 'Teams', 'Drivers']} />
-
-      <QueryState q={q}>
+      <QueryState q={q} loading={<Loading variant="home" label="Loading race weekend…" />}>
         {(h) => (
           <div className="grid gap-6">
-            <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-6" aria-labelledby="next-session">
-              {h.nextSession ? (
-                <>
-                  <h2 id="next-session" className="text-sm text-zinc-400">
-                    Round {h.nextSession.round} · {h.nextSession.raceName} · {SESSION_LABEL[h.nextSession.session.type]}
-                  </h2>
-                  <p className="mb-4 text-sm">{formatDateTime(h.nextSession.session.startsAt)}</p>
-                  <Countdown target={h.nextSession.session.startsAt} />
-                </>
-              ) : (
-                <h2 id="next-session" className="text-lg font-semibold">
-                  The {h.season} season is complete.
-                </h2>
-              )}
-              <div className="mt-6">
-                <p className="mb-1 text-xs text-zinc-400">
-                  {h.progressPct}% of the {h.season} season completed ({h.completedRounds}/{h.totalRounds} rounds)
-                </p>
-                <div className="h-2 rounded bg-zinc-800" role="progressbar" aria-valuenow={h.progressPct} aria-valuemin={0} aria-valuemax={100} aria-label="Season progress">
-                  <div className="h-2 rounded bg-accent" style={{ width: `${h.progressPct}%` }} />
-                </div>
-              </div>
-            </section>
-
+            <HomeRaceModule data={h} overview={overview.data?.data ?? null} />
             <section className="rounded-lg border border-zinc-800 p-4" aria-labelledby="favourites-heading">
-              <h2 id="favourites-heading" className="sr-only">
-                Your favourites
-              </h2>
+              <h2 id="favourites-heading" className="sr-only">Your favourites</h2>
               {h.favourites ? (
                 <div className="flex flex-wrap gap-8">
                   <Favourite label="Your driver" entry={h.favourites.driver} />
                   <Favourite label="Your team" entry={h.favourites.team} />
-                  <Link to="/profile" className="self-center text-sm text-accent-text hover:underline">
-                    Change
-                  </Link>
+                  <Link to="/profile" className="self-center text-sm text-accent-text hover:underline">Change</Link>
                 </div>
               ) : (
-                <p className="text-sm">
-                  <Link to="/login" className="text-accent-text hover:underline">
-                    Log in
-                  </Link>{' '}
-                  to follow your favourite driver and team.
-                </p>
+                <p className="text-sm"><Link to="/login" className="text-accent-text hover:underline">Log in</Link>{' '}to follow your favourite driver and team.</p>
               )}
             </section>
-
             <div className="grid gap-6 md:grid-cols-2">
               <Top10 title={`${h.season} drivers`} rows={h.driverTop10} to="/standings/drivers" />
               <Top10 title={`${h.season} constructors`} rows={h.constructorTop10} to="/standings/constructors" />
@@ -112,5 +70,37 @@ export default function HomePage() {
         )}
       </QueryState>
     </div>
+  );
+}
+
+export function HomeRaceModule({ data, overview }: { data: HomeData; overview: SeasonOverview | null }) {
+  const latest = (overview?.rounds ?? []).reduce<SeasonOverview['rounds'][number] | null>((current, round) => {
+    if (!round.winner) return current;
+    return !current || round.round > current.round ? round : current;
+  }, null);
+  return (
+    <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-6" aria-labelledby="race-weekend-heading">
+      {data.nextSession ? (
+        <>
+          <p className="mb-2 text-sm text-zinc-400">Next race weekend</p>
+          <h1 id="race-weekend-heading" className="text-3xl font-black tracking-tight sm:text-5xl">{data.nextSession.raceName}</h1>
+          <p className="mt-2 text-sm text-zinc-400">Round {data.nextSession.round} · {SESSION_LABEL[data.nextSession.session.type]} · {data.nextSession.country}</p>
+          <p className="mt-1 text-sm"><time dateTime={data.nextSession.session.startsAt}>{formatDateTime(data.nextSession.session.startsAt)}</time></p>
+          <div className="mt-4"><Countdown target={data.nextSession.session.startsAt} /></div>
+          <Link to="/schedule" className="mt-6 inline-flex rounded bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:bg-accent-hi">View full schedule</Link>
+        </>
+      ) : (
+        <>
+          <p className="mb-2 text-sm text-zinc-400">{latest ? 'Off-season' : 'Race information unavailable'}</p>
+          <h1 id="race-weekend-heading" className="text-3xl font-black tracking-tight sm:text-5xl">{latest?.raceName ?? 'Race information unavailable'}</h1>
+          {latest?.winner ? <p className="mt-3 text-sm text-zinc-300">Most recent winner: <strong>{latest.winner.name}</strong> · Round {latest.round}</p> : <p className="mt-3 text-sm text-zinc-400">No completed race data is available yet.</p>}
+          <Link to="/replay" className="mt-6 inline-flex rounded border border-zinc-700 px-4 py-2 text-sm font-semibold hover:border-accent">Choose a replay</Link>
+        </>
+      )}
+      <div className="mt-6">
+        <p className="mb-1 text-xs text-zinc-400">{data.progressPct}% of the {data.season} season completed ({data.completedRounds}/{data.totalRounds} rounds)</p>
+        <div className="h-2 rounded bg-zinc-800" role="progressbar" aria-valuenow={data.progressPct} aria-valuemin={0} aria-valuemax={100} aria-label="Season progress"><div className="h-2 rounded bg-accent" style={{ width: `${data.progressPct}%` }} /></div>
+      </div>
+    </section>
   );
 }

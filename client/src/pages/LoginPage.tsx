@@ -1,14 +1,17 @@
 import type { PublicUser } from '@f1/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api';
+import { destinationSearch, readReturnTo } from '../lib/returnTo';
 
 export const inputClass = 'w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2';
 
 export default function LoginPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = readReturnTo(location.search);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const login = useMutation({
@@ -16,7 +19,7 @@ export default function LoginPage() {
     onSuccess: async ({ data }) => {
       qc.setQueryData(['me'], data.user);
       await qc.invalidateQueries({ queryKey: ['/home'] });
-      navigate('/');
+      navigate(returnTo);
     },
   });
   const submit = (e: FormEvent) => {
@@ -44,7 +47,7 @@ export default function LoginPage() {
       </form>
       <p className="mt-4 text-sm text-zinc-400">
         New here?{' '}
-        <Link to="/register" className="text-accent-text hover:underline">
+        <Link to={`/register${destinationSearch(returnTo)}`} className="text-accent-text hover:underline">
           Create an account
         </Link>
       </p>

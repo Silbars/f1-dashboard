@@ -15,7 +15,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { type ReactNode, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api';
 import { applyLivery, LIVERIES, liveryById, readStoredLivery, writeStoredLivery } from '../lib/livery';
@@ -76,8 +76,12 @@ function writeCollapsed(collapsed: boolean): void {
   }
 }
 
-/** Render's free tier sleeps; the first request can take about a minute. */
-function WakingBanner() {
+export function closeMenuOnNavigation(closeMenu: () => void): () => void {
+  return () => closeMenu();
+}
+
+/** A slow request may be a cold start or a delayed source; the browser cannot tell them apart. */
+function SlowLoadingBanner() {
   const fetching = useIsFetching() > 0;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -88,7 +92,7 @@ function WakingBanner() {
   if (!slow) return null;
   return (
     <p role="status" className="bg-zinc-800 px-4 py-2 text-center text-sm">
-      Waking up the server… this can take up to a minute on the first visit.
+      Still loading Formula 1 data…
     </p>
   );
 }
@@ -135,6 +139,9 @@ export function Layout({ account }: { account?: ReactNode }) {
   const me = useMe();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const wasMenuOpen = useRef(false);
   // A livery the viewer picked wins; otherwise their favourite team's; otherwise F1 red.
   const [picked, setPicked] = useState<string | null>(readStoredLivery);
   const livery = liveryById(picked ?? me.data?.favouriteTeamId);
@@ -152,6 +159,21 @@ export function Layout({ account }: { account?: ReactNode }) {
     });
   };
   const closeMenu = () => setMenuOpen(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (menuOpen) menuRef.current?.querySelector<HTMLElement>('a, select, button')?.focus();
+    else if (wasMenuOpen.current) menuButtonRef.current?.focus();
+    wasMenuOpen.current = menuOpen;
+  }, [menuOpen]);
 
   return (
     <div className="min-h-dvh md:flex">
@@ -176,17 +198,19 @@ export function Layout({ account }: { account?: ReactNode }) {
           </button>
           <button
             type="button"
+            ref={menuButtonRef}
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-controls="sidebar-nav"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            className="grid size-9 place-items-center rounded-md text-zinc-300 hover:bg-zinc-900 md:hidden"
+            className="grid size-11 place-items-center rounded-md text-zinc-300 hover:bg-zinc-900 md:hidden"
           >
             {menuOpen ? <X size={20} strokeWidth={1.75} aria-hidden /> : <Menu size={20} strokeWidth={1.75} aria-hidden />}
           </button>
         </div>
 
-        <nav id="sidebar-nav" aria-label="Main" className={`${menuOpen ? '' : 'hidden'} flex-1 overflow-y-auto px-3 pb-4 md:block`}>
+        <div ref={menuRef} id="sidebar-nav" className={`${menuOpen ? 'fixed inset-x-0 top-[5.1875rem] bottom-0 z-40 flex bg-zinc-950' : 'hidden'} min-h-0 flex-1 flex-col md:static md:flex`}>
+        <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           {GROUPS.map((group, gi) => (
             <div key={gi} className="mt-4 first:mt-0">
               {group.heading && <p className={`mb-1 px-3 text-xs text-zinc-500 ${collapsed ? 'md:hidden' : ''}`}>{group.heading}</p>}
@@ -199,7 +223,7 @@ export function Layout({ account }: { account?: ReactNode }) {
                       onClick={closeMenu}
                       title={collapsed ? label : undefined}
                       className={({ isActive }) =>
-                        `relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${collapsed ? 'md:justify-center' : ''} ${
+                        `relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors md:min-h-0 ${collapsed ? 'md:justify-center' : ''} ${
                           isActive ? 'bg-zinc-800/80 text-white' : 'text-zinc-400 hover:bg-zinc-900 hover:text-white'
                         }`
                       }
@@ -219,9 +243,9 @@ export function Layout({ account }: { account?: ReactNode }) {
           ))}
         </nav>
 
-        <div className={`space-y-4 border-t border-zinc-800 p-4 ${menuOpen ? '' : 'hidden'} md:block`}>
+        <div className="shrink-0 space-y-4 border-t border-zinc-800 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <label className={`grid gap-1 text-xs text-zinc-400 ${collapsed ? 'md:hidden' : ''}`}>
-            Team livery
+            Appearance
             <select
               value={livery.id}
               onChange={(e) => choose(e.target.value)}
@@ -234,12 +258,13 @@ export function Layout({ account }: { account?: ReactNode }) {
               ))}
             </select>
           </label>
-          <div className={collapsed ? 'md:hidden' : ''}>{account}</div>
+          <div onClick={closeMenuOnNavigation(closeMenu)}>{account}</div>
+        </div>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <WakingBanner />
+        <SlowLoadingBanner />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-10 md:py-10">
           <PageErrorBoundary key={pathname}>
             <Suspense fallback={<Loading />}>

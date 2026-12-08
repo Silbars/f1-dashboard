@@ -11,10 +11,10 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   );
 }
 
-export function StaleBadge() {
+export function StaleBadge({ refreshFailed = false }: { refreshFailed?: boolean }) {
   return (
     <p role="status" className="mb-4 inline-block rounded bg-amber-900/60 px-2 py-1 text-xs text-amber-200">
-      Showing saved data — the live source is unavailable, so this may be out of date.
+      {refreshFailed ? 'Could not refresh. Showing saved data.' : 'Showing saved data — the live source is unavailable, so this may be out of date.'}
     </p>
   );
 }
@@ -30,12 +30,23 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry: () => vo
   );
 }
 
-export function Loading() {
+export function Loading({ label = 'Loading…', variant = 'rows' }: { label?: string; variant?: 'rows' | 'home' | 'chart' }) {
   return (
     <div role="status" className="grid gap-3">
-      <span className="sr-only">Loading…</span>
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="h-16 animate-pulse rounded-xl bg-zinc-900" />
+      <span className="sr-only">{label}</span>
+      {variant === 'home' ? (
+        <>
+          <div aria-hidden className="h-64 rounded-xl bg-zinc-900 motion-safe:animate-pulse" />
+          <div aria-hidden className="h-16 rounded-xl bg-zinc-900 motion-safe:animate-pulse" />
+          <div aria-hidden className="grid gap-6 md:grid-cols-2">
+            <div className="h-56 rounded-xl bg-zinc-900 motion-safe:animate-pulse" />
+            <div className="h-56 rounded-xl bg-zinc-900 motion-safe:animate-pulse" />
+          </div>
+        </>
+      ) : variant === 'chart' ? (
+        <div aria-hidden className="h-72 rounded-xl bg-zinc-900 motion-safe:animate-pulse" />
+      ) : [0, 1, 2].map((i) => (
+        <div key={i} aria-hidden className="h-16 rounded-xl bg-zinc-900 motion-safe:animate-pulse" />
       ))}
     </div>
   );
@@ -59,12 +70,19 @@ export class PageErrorBoundary extends Component<{ children: ReactNode }, { erro
   }
 }
 
-export function QueryState<T>({ q, children }: { q: UseQueryResult<ApiResult<T>, Error>; children: (data: T, stale: boolean) => ReactNode }) {
-  if (q.isPending) return <Loading />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+export function QueryState<T>({ q, children, loading = <Loading />, suppressStatus = false }: {
+  q: UseQueryResult<ApiResult<T>, Error>;
+  children: (data: T, stale: boolean) => ReactNode;
+  loading?: ReactNode;
+  suppressStatus?: boolean;
+}) {
+  if (!q.data) {
+    if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+    return loading;
+  }
   return (
     <>
-      {q.data.stale && <StaleBadge />}
+      {!suppressStatus && (q.data.stale || q.isError) && <StaleBadge refreshFailed={q.isError} />}
       {children(q.data.data, q.data.stale)}
     </>
   );

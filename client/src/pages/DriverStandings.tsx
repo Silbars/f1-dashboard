@@ -1,4 +1,5 @@
 import type { DriverCard, Standings } from '@f1/shared';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { cardBackground, Headshot, shortTeam } from '../components/PaddockCard';
 import { SeasonCharts } from '../components/SeasonCharts';
@@ -10,17 +11,21 @@ const EXPANDED = { fontStretch: '125%' } as const;
 /** Half points exist (shortened races), so trim float noise but keep one decimal when there is one. */
 const pts = (n: number) => String(Math.round(n * 10) / 10);
 
-export function DriverStandings({ s, season }: { s: Standings; season: number }) {
+export function DriverStandings({ s, season, parentHasStatus }: { s: Standings; season: number; parentHasStatus: boolean }) {
   // The standings carry no team colour or photo; the season's driver list does. Without it the page still works, in grey.
   const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
   const byId = new Map((cards.data?.data ?? []).map((d) => [d.driverId, d]));
   const leader = s.entries[0]!.points;
+  const [showTrends, setShowTrends] = useState(false);
 
   return (
     <>
-      <div className="mb-12">
-        <SeasonCharts season={season} />
+      <div className="mb-6">
+        <button type="button" className="rounded border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500" onClick={() => setShowTrends((visible) => !visible)} aria-expanded={showTrends}>
+          {showTrends ? 'Hide trends' : 'Show trends'}
+        </button>
       </div>
+      {showTrends && <div className="mb-12"><SeasonCharts season={season} suppressStatus={parentHasStatus} /></div>}
       <p className="mb-6 text-sm text-zinc-400">
         After round {s.afterRound}. Bars show each driver’s points as a share of the leader’s.
       </p>
@@ -33,7 +38,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
             <th className="hidden pr-3 md:table-cell">Team</th>
             <th className="hidden pr-16 text-right sm:table-cell">Wins</th>
             <th className="w-28 pr-3 sm:w-64 sm:pr-16">Points</th>
-            <th className="hidden text-right sm:table-cell">Gap</th>
+            <th className="text-right">Gap</th>
           </tr>
         </thead>
         <tbody>
@@ -50,7 +55,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
                       <Headshot src={card?.headshot ?? null} code={e.code} className="absolute inset-0 size-full [&]:pb-0 [&]:text-xs [&]:place-items-center" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-base font-semibold group-hover:underline">{e.name}</span>
+                      <span className="block break-words text-base font-semibold group-hover:underline md:truncate">{e.name}</span>
                       <span className="block truncate text-xs text-zinc-400 md:hidden">{e.teamName ? shortTeam(e.teamName) : '—'}</span>
                     </span>
                   </Link>
@@ -73,7 +78,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
                     />
                   </span>
                 </td>
-                <td className="hidden text-right text-zinc-400 sm:table-cell">{gap === 0 ? 'Leader' : `−${pts(gap)}`}</td>
+                <td className="text-right text-zinc-400">{gap === 0 ? (i === 0 ? 'Leader' : '0') : `−${pts(gap)}`}</td>
               </tr>
             );
           })}

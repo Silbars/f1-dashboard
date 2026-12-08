@@ -3,7 +3,7 @@ import { type KeyboardEvent, type PointerEvent, useMemo, useState } from 'react'
 import { Link } from 'react-router';
 import { buildProgress, type Series } from '../lib/progress';
 import { useApi } from '../lib/useApi';
-import { QueryState } from './States';
+import { Loading, QueryState } from './States';
 
 type Metric = 'points' | 'position';
 
@@ -93,6 +93,12 @@ function Charts({ data, season }: { data: SeasonOverview; season: number }) {
         </div>
       </div>
 
+      <label className="mb-3 flex items-center gap-3 text-sm text-zinc-300">
+        Round
+        <input type="range" aria-label="Round" min="0" max={n - 1} value={at} onChange={(e) => setSel(Number(e.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" />
+        <span className="tabular-nums text-zinc-400">R{rounds[at]!.round}</span>
+      </label>
+
       <div className="grid gap-4 lg:grid-cols-[1fr_17rem]">
         <div className="overflow-x-auto rounded-xl bg-zinc-900/40 p-3 ring-1 ring-white/10">
           <svg
@@ -173,7 +179,9 @@ function Charts({ data, season }: { data: SeasonOverview; season: number }) {
   );
 }
 
-export function SeasonCharts({ season }: { season: number }) {
+export function SeasonCharts({ season, suppressStatus = false }: { season: number; suppressStatus?: boolean }) {
   const q = useApi<SeasonOverview>(`/seasons/${season}/overview`);
-  return <QueryState q={q}>{(data) => <Charts data={data} season={season} />}</QueryState>;
+  return <QueryState q={q} suppressStatus={suppressStatus} loading={<Loading variant="chart" label="Loading season trends…" />}>
+    {(data) => <Charts data={data} season={season} />}
+  </QueryState>;
 }
