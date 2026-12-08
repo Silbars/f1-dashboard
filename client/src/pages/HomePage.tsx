@@ -91,8 +91,8 @@ export function HomeRaceModule({ data, overview }: { data: HomeData; overview: S
         </>
       ) : (
         <>
-          <p className="mb-2 text-sm text-zinc-400">Off-season</p>
-          <h1 id="race-weekend-heading" className="text-3xl font-black tracking-tight sm:text-5xl">{latest?.raceName ?? `The ${data.season} season is complete`}</h1>
+          <p className="mb-2 text-sm text-zinc-400">{latest ? 'Off-season' : 'Race information unavailable'}</p>
+          <h1 id="race-weekend-heading" className="text-3xl font-black tracking-tight sm:text-5xl">{latest?.raceName ?? 'Race information unavailable'}</h1>
           {latest?.winner ? <p className="mt-3 text-sm text-zinc-300">Most recent winner: <strong>{latest.winner.name}</strong> · Round {latest.round}</p> : <p className="mt-3 text-sm text-zinc-400">No completed race data is available yet.</p>}
           <Link to="/replay" className="mt-6 inline-flex rounded border border-zinc-700 px-4 py-2 text-sm font-semibold hover:border-accent">Choose a replay</Link>
         </>

@@ -122,6 +122,7 @@ describe('HomeRaceModule', () => {
 
     expect(html).toContain('No completed race data is available yet.');
     expect(html).not.toContain('Grand Prix');
+    expect(html).not.toContain('season is complete');
     expect(html).toContain('Choose a replay');
   });
 });
