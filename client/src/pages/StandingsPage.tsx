@@ -46,23 +46,23 @@ export default function StandingsPage({ kind }: { kind: 'drivers' | 'constructor
                   <tr>
                     <th className="py-2 pr-3">Pos</th>
                     <th className="pr-3">Team</th>
-                    <th className="pr-3 text-right">Wins</th>
+                    <th className="hidden pr-3 text-right sm:table-cell">Wins</th>
                     <th className="pr-3 text-right">Points</th>
                     <th className="text-right">Gap</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {s.entries.map((e) => (
+                  {s.entries.map((e, i) => (
                     <tr key={e.id} className="border-t border-zinc-800">
                       <td className={`py-2 pr-3 font-semibold ${(e.position ?? 99) <= 3 ? 'text-accent-text' : ''}`}>{e.position ?? '—'}</td>
                       <td className="pr-3">
-                        <Link to={`/teams/${season}/${e.id}`} className="hover:underline">
+                        <Link to={`/teams/${season}/${e.id}`} className="break-words hover:underline">
                           {e.name}
                         </Link>
                       </td>
-                      <td className="pr-3 text-right">{e.wins}</td>
+                      <td className="hidden pr-3 text-right sm:table-cell">{e.wins}</td>
                       <td className="pr-3 text-right font-semibold">{e.points}</td>
-                      <td className="text-right text-zinc-400">{s.entries[0]!.points - e.points === 0 ? 'Leader' : `−${s.entries[0]!.points - e.points}`}</td>
+                      <td className="text-right text-zinc-400">{i === 0 ? 'Leader' : s.entries[0]!.points === e.points ? '0' : `−${s.entries[0]!.points - e.points}`}</td>
                     </tr>
                   ))}
                 </tbody>

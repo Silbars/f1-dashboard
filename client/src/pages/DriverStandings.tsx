@@ -55,7 +55,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
                       <Headshot src={card?.headshot ?? null} code={e.code} className="absolute inset-0 size-full [&]:pb-0 [&]:text-xs [&]:place-items-center" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-base font-semibold group-hover:underline">{e.name}</span>
+                      <span className="block break-words text-base font-semibold group-hover:underline md:truncate">{e.name}</span>
                       <span className="block truncate text-xs text-zinc-400 md:hidden">{e.teamName ? shortTeam(e.teamName) : '—'}</span>
                     </span>
                   </Link>
@@ -78,7 +78,7 @@ export function DriverStandings({ s, season }: { s: Standings; season: number })
                     />
                   </span>
                 </td>
-                <td className="text-right text-zinc-400">{gap === 0 ? 'Leader' : `−${pts(gap)}`}</td>
+                <td className="text-right text-zinc-400">{gap === 0 ? (i === 0 ? 'Leader' : '0') : `−${pts(gap)}`}</td>
               </tr>
             );
           })}

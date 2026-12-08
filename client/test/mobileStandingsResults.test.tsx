@@ -25,7 +25,10 @@ const standings: Standings = {
 const constructorStandings: Standings = {
   ...standings,
   kind: 'constructor',
-  entries: [{ ...standings.entries[0]!, id: 'team', name: 'Long Team', code: null, teamId: null, teamName: null }],
+  entries: [
+    { ...standings.entries[0]!, id: 'team', name: 'Long Team', code: null, teamId: null, teamName: null },
+    { ...standings.entries[1]!, position: 2, id: 'team-2', name: 'Another Team', code: null },
+  ],
 };
 
 const cards: DriverCard[] = [
@@ -56,15 +59,18 @@ describe('mobile standings and results', () => {
   it('keeps rank, driver, points, gap and season navigation in the primary standings view', () => {
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/standings/drivers?season=2025']}><StandingsPage kind="drivers" /></MemoryRouter>);
     expect(html).toContain('>Gap<');
-    expect(html).toContain('>Leader<');
+    expect(html.match(/>Leader</g)).toHaveLength(1);
+    expect(html).toContain('>0<');
     expect(html).toContain('A Very Long Driver Name');
     expect(html).toContain('href="/standings/constructors?season=2025"');
-    expect(html).not.toContain('min-width:600px');
+    expect(html).not.toContain('Season progress');
   });
 
   it('keeps the constructors gap and canonical season switch on a phone', () => {
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/standings/constructors?season=2025']}><StandingsPage kind="constructors" /></MemoryRouter>);
     expect(html).toContain('>Gap<');
+    expect(html.match(/>Leader</g)).toHaveLength(1);
+    expect(html).toContain('>0<');
     expect(html).toContain('href="/standings/drivers?season=2025"');
   });
 
