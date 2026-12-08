@@ -1,6 +1,6 @@
 import type { ReplayEvent } from '@f1/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { StrategyTimeline } from '../features/replay/StrategyTimeline';
 import { TrackMap } from '../features/replay/TrackMap';
@@ -63,6 +63,32 @@ function Move({ places }: { places: number }) {
   );
 }
 
+export function clampReplaySeek(position: number, delta: number, duration: number) {
+  return Math.min(Math.max(position + delta, 0), duration);
+}
+
+export function PlaybackControls({ duration, position, playing, speed, onPlay, onPause, onSeek, onSpeed }: {
+  duration: number; position: number; playing: boolean; speed: number;
+  onPlay: () => void; onPause: () => void; onSeek: (position: number) => void; onSpeed: (speed: number) => void;
+}) {
+  return <div aria-label="Replay transport" className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 p-3">
+    <button type="button" onClick={() => onSeek(clampReplaySeek(position, -10_000, duration))} aria-label="10 seconds back" className="min-h-11 rounded bg-zinc-800 px-3 py-1.5 text-sm hover:bg-zinc-700">−10s</button>
+    <button type="button" onClick={playing ? onPause : onPlay} className="min-h-11 min-w-20 rounded bg-accent px-3 py-1.5 font-medium text-accent-ink">{playing ? 'Pause' : 'Play'}</button>
+    <button type="button" onClick={() => onSeek(clampReplaySeek(position, 10_000, duration))} aria-label="10 seconds forward" className="min-h-11 rounded bg-zinc-800 px-3 py-1.5 text-sm hover:bg-zinc-700">+10s</button>
+    <div role="group" aria-label="Playback speed" className="flex gap-1">{SPEEDS.map((x) => <button key={x} type="button" aria-pressed={speed === x} onClick={() => onSpeed(x)} className="min-h-11 rounded bg-zinc-800 px-2 py-1 font-mono text-sm">{x}×</button>)}</div>
+    <input type="range" aria-label="Replay position" min={0} max={duration} step={1000} value={Math.round(position)} onChange={(e) => onSeek(Number(e.target.value))} className="min-w-40 flex-1 accent-accent" />
+    <span className="font-mono text-sm tabular-nums">{formatClock(position)} / {formatClock(duration)}</span>
+  </div>;
+}
+
+export function ReplayPanels({ timing, raceControl, strategy }: { timing: ReactNode; raceControl: ReactNode; strategy: ReactNode }) {
+  const [active, setActive] = useState('timing');
+  const panels = [['timing', 'Timing', timing], ['race-control', 'Race Control', raceControl], ['strategy', 'Tyre Strategy', strategy]] as const;
+  return <div><div role="tablist" aria-label="Replay panels">
+    {panels.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={active === id} onClick={() => setActive(id)}>{label}</button>)}
+  </div>{panels.map(([id, , content]) => <div key={id} role="tabpanel" hidden={active !== id}>{content}</div>)}</div>;
+}
+
 export default function ReplayPage() {
   const { sessionKey } = useParams();
   const key = Number(sessionKey);
@@ -75,6 +101,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
   const { meta, track, state, board, events, buffering, error, buffer, play, pause, seek } = r;
   const [selected, setSelected] = useState<number | null>(null);
   const [hideRetired, setHideRetired] = useState(false);
+  const [activePanel, setActivePanel] = useState<'timing' | 'race-control' | 'strategy'>('timing');
   const [now, setNow] = useState(() => performance.now());
   const [moves, setMoves] = useState<Map<number, number>>(new Map());
   const lastPositions = useRef<Map<number, number>>(new Map());
@@ -115,7 +142,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
         else play();
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
-        seek(Math.min(Math.max(tRef.current + (e.key === 'ArrowLeft' ? -10_000 : 10_000), 0), duration));
+        seek(clampReplaySeek(tRef.current, e.key === 'ArrowLeft' ? -10_000 : 10_000, duration));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -170,6 +197,13 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
             {buffering && <p className="text-sm text-zinc-400">Buffering…</p>}
           </div>
 
+          <div role="tablist" aria-label="Replay panels" className="mb-3 grid grid-cols-3 gap-1 lg:hidden">
+            {([['timing', 'Timing'], ['race-control', 'Race Control'], ['strategy', 'Tyre Strategy']] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={activePanel === id} onClick={() => setActivePanel(id)} className={`min-h-11 rounded px-2 text-sm ${activePanel === id ? 'bg-accent text-accent-ink' : 'bg-zinc-800'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
             <div>
               <div className="mb-2 flex items-center justify-between gap-3 text-sm">
@@ -193,9 +227,10 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
               <div className="h-[60vh] min-h-72 rounded-lg border border-zinc-800 bg-zinc-950 p-2">
                 <TrackMap meta={meta} buffer={buffer} state={state} selected={selected} track={track} hideRetired={hideRetired} />
               </div>
+              <PlaybackControls duration={duration} position={t} playing={playing} speed={state?.speed ?? 1} onPlay={play} onPause={pause} onSeek={seek} onSpeed={r.setSpeed} />
             </div>
 
-            <div className="overflow-x-auto">
+            <div className={`${activePanel === 'timing' ? '' : 'hidden'} overflow-x-auto lg:block`}>
               <table className="w-full text-left text-sm">
                 <caption className="mb-2 text-left text-zinc-400">Race order at the replay time. Select a driver to follow them.</caption>
                 <thead className="text-zinc-400">
@@ -289,7 +324,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
               )}
             </section>
 
-            <section aria-labelledby="feed-heading" className="card">
+            <section aria-labelledby="feed-heading" className={`${activePanel === 'race-control' ? '' : 'hidden'} card lg:block`}>
               <h2 id="feed-heading" className="mb-3 font-semibold">
                 Race control
               </h2>
@@ -308,48 +343,14 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
             </section>
           </div>
 
-          <section aria-labelledby="strategy-heading" className="card mt-6">
+          <section aria-labelledby="strategy-heading" className={`${activePanel === 'strategy' ? '' : 'hidden'} card mt-6 lg:block`}>
             <h2 id="strategy-heading" className="mb-3 font-semibold">
               Tyre strategy
             </h2>
             <StrategyTimeline meta={meta} board={board} selected={selected} onSelect={(n) => setSelected(selected === n ? null : n)} />
           </section>
 
-          <div className="mt-6 flex flex-wrap items-center gap-4 rounded-lg border border-zinc-800 p-3">
-            <button
-              type="button"
-              onClick={() => (playing ? pause() : play())}
-              className="min-w-20 rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hi"
-            >
-              {playing ? 'Pause' : 'Play'}
-            </button>
-            <div role="group" aria-label="Playback speed" className="flex gap-1">
-              {SPEEDS.map((x) => (
-                <button
-                  key={x}
-                  type="button"
-                  aria-pressed={state?.speed === x}
-                  onClick={() => r.setSpeed(x)}
-                  className={`rounded px-2 py-1 font-mono text-sm ${state?.speed === x ? 'bg-accent text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
-                >
-                  {x}×
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              aria-label="Replay position"
-              min={0}
-              max={duration}
-              step={1000}
-              value={Math.round(t)}
-              onChange={(e) => seek(Number(e.target.value))}
-              className="min-w-40 flex-1 accent-accent"
-            />
-            <span className="font-mono text-sm tabular-nums">
-              {formatClock(t)} / {formatClock(duration)}
-            </span>
-          </div>
+
         </>
       )}
     </section>
