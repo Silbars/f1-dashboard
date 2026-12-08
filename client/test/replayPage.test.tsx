@@ -88,6 +88,10 @@ describe('ReplayView mobile panels', () => {
     expect(html).toContain('Race order at the replay time');
     expect(html).toContain('Green flag');
     expect(html).toContain('Strategy fixture');
-    expect(html).toContain('role="tablist"');
+    expect(html).toContain('aria-label="Replay panels"');
+    expect(html).toMatch(/aria-controls="replay-panel-timing" aria-pressed="true"/);
+    for (const panel of ['timing', 'race-control', 'strategy']) {
+      expect(html).toContain(`id="replay-panel-${panel}"`);
+    }
   });
 });
