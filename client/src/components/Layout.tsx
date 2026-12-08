@@ -15,7 +15,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { type ReactNode, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../lib/api';
 import { applyLivery, LIVERIES, liveryById, readStoredLivery, writeStoredLivery } from '../lib/livery';
@@ -135,6 +135,8 @@ export function Layout({ account }: { account?: ReactNode }) {
   const me = useMe();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
   // A livery the viewer picked wins; otherwise their favourite team's; otherwise F1 red.
   const [picked, setPicked] = useState<string | null>(readStoredLivery);
   const livery = liveryById(picked ?? me.data?.favouriteTeamId);
@@ -152,6 +154,20 @@ export function Layout({ account }: { account?: ReactNode }) {
     });
   };
   const closeMenu = () => setMenuOpen(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (menuOpen) menuRef.current?.querySelector<HTMLElement>('a, select, button')?.focus();
+    else menuButtonRef.current?.focus();
+  }, [menuOpen]);
 
   return (
     <div className="min-h-dvh md:flex">
@@ -176,6 +192,7 @@ export function Layout({ account }: { account?: ReactNode }) {
           </button>
           <button
             type="button"
+            ref={menuButtonRef}
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-controls="sidebar-nav"
@@ -186,7 +203,7 @@ export function Layout({ account }: { account?: ReactNode }) {
           </button>
         </div>
 
-        <nav id="sidebar-nav" aria-label="Main" className={`${menuOpen ? '' : 'hidden'} flex-1 overflow-y-auto px-3 pb-4 md:block`}>
+        <nav ref={menuRef} id="sidebar-nav" aria-label="Main" className={`${menuOpen ? 'fixed inset-x-0 top-14 bottom-36 z-40 bg-zinc-950' : 'hidden'} flex-1 overflow-y-auto px-3 pb-4 md:static md:block`}>
           {GROUPS.map((group, gi) => (
             <div key={gi} className="mt-4 first:mt-0">
               {group.heading && <p className={`mb-1 px-3 text-xs text-zinc-500 ${collapsed ? 'md:hidden' : ''}`}>{group.heading}</p>}
@@ -219,9 +236,9 @@ export function Layout({ account }: { account?: ReactNode }) {
           ))}
         </nav>
 
-        <div className={`space-y-4 border-t border-zinc-800 p-4 ${menuOpen ? '' : 'hidden'} md:block`}>
+        <div className={`space-y-4 border-t border-zinc-800 p-4 ${menuOpen ? 'fixed inset-x-0 bottom-0 z-40 bg-zinc-950' : 'hidden'} md:static md:block`}>
           <label className={`grid gap-1 text-xs text-zinc-400 ${collapsed ? 'md:hidden' : ''}`}>
-            Team livery
+            Appearance
             <select
               value={livery.id}
               onChange={(e) => choose(e.target.value)}
@@ -234,7 +251,7 @@ export function Layout({ account }: { account?: ReactNode }) {
               ))}
             </select>
           </label>
-          <div className={collapsed ? 'md:hidden' : ''}>{account}</div>
+          <div>{account}</div>
         </div>
       </aside>
 
