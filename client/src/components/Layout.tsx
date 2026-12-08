@@ -140,7 +140,8 @@ export function Layout({ account }: { account?: ReactNode }) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const wasMenuOpen = useRef(false);
   // A livery the viewer picked wins; otherwise their favourite team's; otherwise F1 red.
   const [picked, setPicked] = useState<string | null>(readStoredLivery);
   const livery = liveryById(picked ?? me.data?.favouriteTeamId);
@@ -170,7 +171,8 @@ export function Layout({ account }: { account?: ReactNode }) {
 
   useEffect(() => {
     if (menuOpen) menuRef.current?.querySelector<HTMLElement>('a, select, button')?.focus();
-    else menuButtonRef.current?.focus();
+    else if (wasMenuOpen.current) menuButtonRef.current?.focus();
+    wasMenuOpen.current = menuOpen;
   }, [menuOpen]);
 
   return (
@@ -201,13 +203,14 @@ export function Layout({ account }: { account?: ReactNode }) {
             aria-expanded={menuOpen}
             aria-controls="sidebar-nav"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            className="grid size-9 place-items-center rounded-md text-zinc-300 hover:bg-zinc-900 md:hidden"
+            className="grid size-11 place-items-center rounded-md text-zinc-300 hover:bg-zinc-900 md:hidden"
           >
             {menuOpen ? <X size={20} strokeWidth={1.75} aria-hidden /> : <Menu size={20} strokeWidth={1.75} aria-hidden />}
           </button>
         </div>
 
-        <nav ref={menuRef} id="sidebar-nav" aria-label="Main" className={`${menuOpen ? 'fixed inset-x-0 top-14 bottom-36 z-40 bg-zinc-950' : 'hidden'} flex-1 overflow-y-auto px-3 pb-4 md:static md:block`}>
+        <div ref={menuRef} id="sidebar-nav" className={`${menuOpen ? 'fixed inset-x-0 top-[5.1875rem] bottom-0 z-40 flex bg-zinc-950' : 'hidden'} min-h-0 flex-1 flex-col md:static md:flex`}>
+        <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           {GROUPS.map((group, gi) => (
             <div key={gi} className="mt-4 first:mt-0">
               {group.heading && <p className={`mb-1 px-3 text-xs text-zinc-500 ${collapsed ? 'md:hidden' : ''}`}>{group.heading}</p>}
@@ -220,7 +223,7 @@ export function Layout({ account }: { account?: ReactNode }) {
                       onClick={closeMenu}
                       title={collapsed ? label : undefined}
                       className={({ isActive }) =>
-                        `relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${collapsed ? 'md:justify-center' : ''} ${
+                        `relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors md:min-h-0 ${collapsed ? 'md:justify-center' : ''} ${
                           isActive ? 'bg-zinc-800/80 text-white' : 'text-zinc-400 hover:bg-zinc-900 hover:text-white'
                         }`
                       }
@@ -240,7 +243,7 @@ export function Layout({ account }: { account?: ReactNode }) {
           ))}
         </nav>
 
-        <div className={`space-y-4 border-t border-zinc-800 p-4 ${menuOpen ? 'fixed inset-x-0 bottom-0 z-40 bg-zinc-950' : 'hidden'} md:static md:block`}>
+        <div className="shrink-0 space-y-4 border-t border-zinc-800 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <label className={`grid gap-1 text-xs text-zinc-400 ${collapsed ? 'md:hidden' : ''}`}>
             Appearance
             <select
@@ -256,6 +259,7 @@ export function Layout({ account }: { account?: ReactNode }) {
             </select>
           </label>
           <div onClick={closeMenuOnNavigation(closeMenu)}>{account}</div>
+        </div>
         </div>
       </aside>
 
