@@ -1,16 +1,13 @@
 import type { PublicUser } from '@f1/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, type FormEvent, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api } from '../lib/api';
-import { destinationSearch, readReturnTo } from '../lib/returnTo';
 import { inputClass } from './LoginPage';
 
 export default function RegisterPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const location = useLocation();
-  const returnTo = readReturnTo(location.search);
   const [form, setForm] = useState({ displayName: '', email: '', password: '' });
   const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
   const register = useMutation({
@@ -18,7 +15,7 @@ export default function RegisterPage() {
     onSuccess: async ({ data }) => {
       qc.setQueryData(['me'], data.user);
       await qc.invalidateQueries({ queryKey: ['/home'] });
-      navigate(returnTo === '/' ? '/profile' : returnTo);
+      navigate('/profile');
     },
   });
   const submit = (e: FormEvent) => {
@@ -50,7 +47,7 @@ export default function RegisterPage() {
       </form>
       <p className="mt-4 text-sm text-zinc-400">
         Already have one?{' '}
-        <Link to={`/login${destinationSearch(returnTo)}`} className="text-accent-text hover:underline">
+        <Link to="/login" className="text-accent-text hover:underline">
           Log in
         </Link>
       </p>
