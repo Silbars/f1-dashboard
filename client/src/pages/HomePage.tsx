@@ -25,10 +25,10 @@ function Label({ children }: { children: ReactNode }) {
   return <h2 className="text-sm leading-5">{children}</h2>;
 }
 
-function NextSession({ next }: { next: NonNullable<HomeData['nextSession']> }) {
+function NextSession({ next, season }: { next: NonNullable<HomeData['nextSession']>; season: number }) {
   return (
     <Link
-      to="/schedule"
+      to={`/schedule?season=${season}`}
       className={`${tile} justify-between gap-3`}
       style={tint(ACCENT)}
     >
@@ -48,7 +48,7 @@ function NextTrack({ race, season }: { race: Race; season: number }) {
   const schedule = useApi<Race[]>(`/seasons/${season}/schedule`);
   const outline = schedule.data?.data.find((r) => r.round === race.round)?.circuit.outline;
   return (
-    <Link to="/schedule" className={`group ${tile}`} style={tint(NEUTRAL)}>
+    <Link to={`/schedule?season=${season}`} className={`group ${tile}`} style={tint(NEUTRAL)}>
       <Surface />
       <Label>Next race, round {race.round}</Label>
       <p className={`mt-1 group-hover:underline ${big}`}>{race.circuit.country}</p>
@@ -68,7 +68,7 @@ function NextTrack({ race, season }: { race: Race; season: number }) {
 /** One bar per round, in the winning team's colour once it has been run. */
 function SeasonProgress({ h, overview }: { h: HomeData; overview: SeasonOverview | undefined }) {
   return (
-    <Link to="/results" className={`group ${tile}`} style={tint(NEUTRAL)}>
+    <Link to={`/results?season=${h.season}`} className={`group ${tile}`} style={tint(NEUTRAL)}>
       <Surface />
       <Label>Season progress</Label>
       <p className={`mt-1 group-hover:underline ${big}`}>
@@ -186,7 +186,7 @@ function Dashboard({ h }: { h: HomeData }) {
 
   return (
     <div className="stagger grid gap-4 lg:grid-cols-2 xl:grid-cols-6">
-      {h.nextSession && <NextSession next={h.nextSession} />}
+      {h.nextSession && <NextSession next={h.nextSession} season={season} />}
       {h.nextRace && <NextTrack race={h.nextRace} season={season} />}
       {!h.nextSession && first && (
         <ColourCard
@@ -259,7 +259,7 @@ function Dashboard({ h }: { h: HomeData }) {
             ) : (
               <>
                 <StandingsTable caption={title} kind={kind} season={season} rows={rows[kind]} />
-                <Link to={`/standings/${kind}s`} className="block border-t border-zinc-800/80 py-3 text-center text-sm font-medium transition-colors hover:bg-zinc-900 hover:text-accent-text">
+                <Link to={`/standings/${kind}s?season=${season}`} className="block border-t border-zinc-800/80 py-3 text-center text-sm font-medium transition-colors hover:bg-zinc-900 hover:text-accent-text">
                   Full {kind}s’ standings
                 </Link>
               </>

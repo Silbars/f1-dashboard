@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { ApiError } from './lib/api';
+import { SeasonProvider } from './lib/useSeason';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -23,7 +24,9 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         <BrowserRouter>
-          <App />
+          <SeasonProvider>
+            <App />
+          </SeasonProvider>
         </BrowserRouter>
       </MotionConfig>
     </QueryClientProvider>

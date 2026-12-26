@@ -38,6 +38,7 @@ export default function HeadToHeadPage() {
 
   const pick = (nextA: string | null, nextB: string | null) =>
     setParams((p) => {
+      p.set('season', String(season)); // these drivers belong to this season
       p.set('a', nextA ?? '');
       p.set('b', nextB ?? '');
       return p;
@@ -48,7 +49,7 @@ export default function HeadToHeadPage() {
       p.delete('a'); // the other season may not have these drivers
       p.delete('b');
       return p;
-    });
+    }, { replace: true });
 
   return (
     <section>
