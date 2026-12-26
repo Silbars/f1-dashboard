@@ -156,7 +156,7 @@ function Calendar({ races, season, clock, setClock }: { races: Race[]; season: n
   }, [at]);
 
   return (
-    <div className="relative isolate grid gap-4 xl:h-[calc(100dvh-5.5rem)] xl:min-h-[40rem]">
+    <div className="relative isolate grid gap-4 xl:h-[calc(100dvh-6.625rem)] xl:min-h-[40rem]">
       <div className="h-72 overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 sm:h-[26rem] xl:absolute xl:inset-0 xl:h-auto">
         {MAPBOX_TOKEN ? (
           <Suspense fallback={<div className="h-full animate-pulse bg-zinc-900" />}>

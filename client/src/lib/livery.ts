@@ -1,3 +1,5 @@
+import { f1Team, type F1Team, teamCar, teamLogo } from './f1Media';
+
 export interface Livery {
   id: string;
   name: string;
@@ -26,6 +28,16 @@ export const LIVERIES: Livery[] = [
   { id: 'rb', name: 'Racing Bulls', accent: '#6692ff', accent2: '#ffffff', accent3: '#1e41ff', ink: '#ffffff' },
   { id: 'sauber', name: 'Kick Sauber', accent: '#52e252', accent2: '#c9d1d9', accent3: '#ffffff', ink: '#04110a' },
 ];
+
+/**
+ * The team behind a livery, with its car and logo; F1 red has neither.
+ * shortcut: the season is fixed so the images do not vanish every January; raise it once formula1.com has the new cars.
+ */
+export function liveryTeam(l: Livery): F1Team & { logo: string | null; car: string | null } {
+  const season = l.id === 'sauber' ? 2025 : 2026;
+  const team = f1Team(season, l.id, l.name, l.accent);
+  return { ...team, logo: teamLogo(season, team), car: teamCar(season, team) };
+}
 
 const KEY = 'f1.livery';
 
@@ -56,5 +68,8 @@ export function applyLivery(l: Livery): void {
   root.style.setProperty('--accent-ink', l.ink);
   root.style.setProperty('--accent-hi', `color-mix(in oklab, ${l.accent} 80%, white)`);
   root.style.setProperty('--accent-text', `color-mix(in oklab, ${l.accent} 60%, white)`);
+  const team = liveryTeam(l);
+  root.style.setProperty('--garage', team.colour);
+  root.style.setProperty('--garage-dark', team.dark);
   root.dataset.livery = l.id;
 }

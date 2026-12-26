@@ -1,62 +1,60 @@
-import { useIsFetching, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  CalendarDays,
-  Clapperboard,
-  Factory,
-  Flag,
-  House,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Swords,
-  Trophy,
-  UserRound,
-  Users,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+  CalendarDotsIcon,
+  FactoryIcon,
+  FilmSlateIcon,
+  FlagCheckeredIcon,
+  HouseIcon,
+  type Icon,
+  SwordIcon,
+  TrophyIcon,
+  UserIcon,
+  UsersThreeIcon,
+} from '@phosphor-icons/react';
+import { useIsFetching, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { motion } from 'motion/react';
-import { type CSSProperties, type ReactNode, Suspense, useEffect, useLayoutEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { type CSSProperties, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { api } from '../lib/api';
+import { GarageCar, GaragePaint, TeamMenu } from './Garage';
 import { ActivePill } from './motion/ActivePill';
-import { applyLivery, LIVERIES, liveryById, readStoredLivery, writeStoredLivery } from '../lib/livery';
+import { applyLivery, liveryById, readStoredLivery, writeStoredLivery } from '../lib/livery';
 import { useMe } from '../lib/useMe';
 import { Loading, PageErrorBoundary, TopBar } from './States';
 
 interface NavItem {
   to: string;
   label: string;
-  icon: LucideIcon;
+  icon: Icon;
   end?: boolean;
 }
 
 const GROUPS: { heading?: string; items: NavItem[] }[] = [
   {
     items: [
-      { to: '/', label: 'Home', icon: House, end: true },
-      { to: '/schedule', label: 'Schedule', icon: CalendarDays },
-      { to: '/results', label: 'Results', icon: Flag, end: true },
+      { to: '/', label: 'Home', icon: HouseIcon, end: true },
+      { to: '/schedule', label: 'Schedule', icon: CalendarDotsIcon },
+      { to: '/results', label: 'Results', icon: FlagCheckeredIcon, end: true },
     ],
   },
   {
     heading: 'Championship',
     items: [
-      { to: '/standings/drivers', label: 'Drivers’ standings', icon: Trophy },
-      { to: '/standings/constructors', label: 'Constructors’ standings', icon: Factory },
+      { to: '/standings/drivers', label: 'Drivers’ standings', icon: TrophyIcon },
+      { to: '/standings/constructors', label: 'Constructors’ standings', icon: FactoryIcon },
     ],
   },
   {
     heading: 'Paddock',
     items: [
-      { to: '/drivers', label: 'Drivers', icon: UserRound },
-      { to: '/teams', label: 'Teams', icon: Users },
-      { to: '/head-to-head', label: 'Head-to-Head', icon: Swords },
+      { to: '/drivers', label: 'Drivers', icon: UserIcon },
+      { to: '/teams', label: 'Teams', icon: UsersThreeIcon },
+      { to: '/head-to-head', label: 'Head-to-Head', icon: SwordIcon },
     ],
   },
   {
     heading: 'Replays',
-    items: [{ to: '/replay', label: 'Race replays', icon: Clapperboard }],
+    items: [{ to: '/replay', label: 'Race replays', icon: FilmSlateIcon }],
   },
 ];
 
@@ -78,12 +76,12 @@ function writeCollapsed(collapsed: boolean): void {
   }
 }
 
-/** The racing stripe doubles as the loading bar: a light runs along it while data is on its way. */
-function LiveryStripe() {
-  const fetching = useIsFetching() > 0;
+/** A light runs along the top of the sidebar while data is on its way. */
+function LoadingBar() {
+  if (useIsFetching() === 0) return null;
   return (
-    <div className="livery-stripe h-1.5 shrink-0 origin-left overflow-hidden motion-safe:animate-bar-grow">
-      {fetching && <div className="h-full bg-linear-to-r from-transparent via-white/80 to-transparent motion-safe:animate-sweep motion-reduce:hidden" />}
+    <div aria-hidden className="absolute inset-x-0 top-0 h-1 overflow-hidden motion-reduce:hidden">
+      <div className="h-full animate-sweep bg-linear-to-r from-transparent via-white/90 to-transparent" />
     </div>
   );
 }
@@ -121,20 +119,20 @@ export function AccountMenu() {
   if (me.isPending) return null;
   if (!me.data)
     return (
-      <Link to="/login" className="block rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-accent-ink hover:bg-accent-hi">
+      <Link to="/login" className="block rounded-lg bg-white px-3 py-2 text-center text-sm font-medium text-zinc-950 transition-colors hover:bg-zinc-200">
         Log in
       </Link>
     );
   return (
-    <div className="grid gap-2 text-sm">
-      <Link to="/profile" className="truncate font-medium hover:underline">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+      <Link to="/profile" className="min-w-0 flex-1 truncate font-medium hover:underline">
         {me.data.displayName}
       </Link>
-      <button type="button" className="justify-self-start text-zinc-400 hover:text-white disabled:opacity-50" disabled={logout.isPending} onClick={() => logout.mutate()}>
+      <button type="button" className="text-zinc-200 hover:text-white hover:underline disabled:opacity-50" disabled={logout.isPending} onClick={() => logout.mutate()}>
         Log out
       </button>
       {logout.isError && (
-        <span role="alert" className="text-xs text-red-400">
+        <span role="alert" className="basis-full text-xs text-red-300">
           {logout.error.message}
         </span>
       )}
@@ -142,8 +140,24 @@ export function AccountMenu() {
   );
 }
 
+/** From md up the page scrolls inside its panel, so the browser no longer resets or restores the position itself. */
+function usePanelScroll() {
+  const { key, pathname } = useLocation();
+  const back = useNavigationType() === 'POP';
+  const panel = useRef<HTMLDivElement>(null);
+  const positions = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    panel.current!.scrollTop = back ? (positions.current.get(key) ?? 0) : 0;
+    // The scroll keys only reach a panel that has the focus.
+    if (document.activeElement === document.body) panel.current!.focus({ preventScroll: true });
+    // Only a new page moves the panel; a changed filter keeps its place.
+  }, [pathname]);
+  return { ref: panel, onScroll: () => void positions.current.set(key, panel.current!.scrollTop) };
+}
+
 export function Layout({ account }: { account?: ReactNode }) {
   const { pathname } = useLocation();
+  const panelScroll = usePanelScroll();
   const me = useMe();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [toggled, setToggled] = useState(false);
@@ -175,31 +189,29 @@ export function Layout({ account }: { account?: ReactNode }) {
   const row = (n: number) => ({ '--d': `${60 + n * 20}ms` }) as CSSProperties;
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="min-h-dvh md:flex md:h-dvh md:overflow-hidden">
       {/* layoutRoot and layoutScroll keep the sliding nav marker in place when the page or the nav has scrolled. */}
       <motion.aside
         layoutRoot
-        className={`flex flex-col border-b border-zinc-800 bg-zinc-950 md:sticky md:top-0 md:h-dvh md:shrink-0 md:border-r md:border-b-0 motion-safe:md:transition-[width] motion-safe:md:duration-450 motion-safe:md:ease-glide ${collapsed ? 'md:w-17' : 'md:w-64'}`}
+        className={`relative isolate flex flex-col border-b border-white/10 text-white md:h-full md:shrink-0 md:border-b-0 motion-safe:md:transition-[width] motion-safe:md:duration-450 motion-safe:md:ease-glide ${collapsed ? 'md:w-17' : 'md:w-64'}`}
       >
-        <LiveryStripe />
+        <GaragePaint collapsed={collapsed} />
+        <LoadingBar />
         {toggled && (
           <span key={String(collapsed)} aria-hidden className="pointer-events-none absolute inset-y-0 -right-px w-0.5 overflow-hidden max-md:hidden motion-reduce:hidden">
-            <span className="block h-full animate-edge bg-linear-to-b from-transparent via-accent to-transparent" />
+            <span className="block h-full animate-edge bg-linear-to-b from-transparent via-white to-transparent" />
           </span>
         )}
 
-        <div className="flex items-center justify-between gap-2 overflow-hidden px-4.25 py-4">
-          <Link to="/" onClick={closeMenu} className="flex items-center gap-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-accent text-sm font-black text-accent-ink">F1</span>
-            <span className={`text-lg font-black tracking-tight ${slide}`}>Dashboard</span>
-          </Link>
+        <div className="flex items-center gap-2 px-2 py-2.5">
+          <TeamMenu livery={livery} collapsed={collapsed} onChoose={choose} textClass={slide} />
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-controls="sidebar-nav"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            className="grid size-9 place-items-center rounded-md text-zinc-300 hover:bg-zinc-900 md:hidden"
+            className="grid size-9 place-items-center rounded-md text-white hover:bg-white/15 md:hidden"
           >
             <span key={String(menuOpen)} className="motion-safe:animate-pop">
               {menuOpen ? <X size={20} strokeWidth={1.75} aria-hidden /> : <Menu size={20} strokeWidth={1.75} aria-hidden />}
@@ -216,13 +228,13 @@ export function Layout({ account }: { account?: ReactNode }) {
               {GROUPS.map((group, gi) => (
                 <div key={gi} className="mt-4 first:mt-0">
                   {group.heading && (
-                    <p className="relative mb-1 px-3 text-xs text-zinc-500">
+                    <p className="relative mb-1 px-3 font-f1 text-[11px]/4">
                       <span className={`block ${slide}`} style={row(gi * 3)}>
                         {group.heading}
                       </span>
                       <span
                         aria-hidden
-                        className={`absolute top-1/2 left-3 h-px w-4.5 bg-zinc-700 max-md:hidden motion-safe:transition-[scale] ${collapsed ? 'motion-safe:delay-150 motion-safe:duration-300' : 'scale-x-0 motion-safe:duration-150'}`}
+                        className={`absolute top-1/2 left-3 h-px w-5 bg-white/40 max-md:hidden motion-safe:transition-[scale] ${collapsed ? 'motion-safe:delay-150 motion-safe:duration-300' : 'scale-x-0 motion-safe:duration-150'}`}
                       />
                     </p>
                   )}
@@ -235,16 +247,16 @@ export function Layout({ account }: { account?: ReactNode }) {
                           onClick={closeMenu}
                           title={collapsed ? label : undefined}
                           className={({ isActive }) =>
-                            `group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2 text-sm transition-colors ${
-                              isActive ? 'bg-zinc-800/80 text-white' : 'text-zinc-400 hover:bg-zinc-900 hover:text-white'
+                            `group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2 font-f1 text-[12.5px]/5 transition-colors ${
+                              isActive ? 'font-medium' : `hover:bg-black/20 ${collapsed ? 'md:hover:bg-white/10' : ''}`
                             }`
                           }
                         >
                           {({ isActive }) => (
                             <>
-                              {isActive && <ActivePill id="nav" className="inset-y-1.5 left-0 w-0.5 bg-accent" />}
-                              <Icon aria-hidden size={18} strokeWidth={1.75} className={`shrink-0 transition-transform duration-300 motion-safe:group-hover:scale-115 ${isActive ? 'text-accent-text' : ''}`} />
-                              <span className={slide} style={row(gi * 3 + i)}>
+                              {isActive && <ActivePill id="nav" className={`inset-0 bg-black/40 ${collapsed ? 'md:bg-white/15' : ''}`} radius={8} />}
+                              <Icon aria-hidden size={20} weight="fill" className="relative shrink-0 transition-transform duration-300 motion-safe:group-hover:scale-115" />
+                              <span className={`relative ${slide}`} style={row(gi * 3 + i)}>
                                 {label}
                               </span>
                             </>
@@ -257,32 +269,21 @@ export function Layout({ account }: { account?: ReactNode }) {
               ))}
             </motion.nav>
 
-            {/* A fixed width, so the picker is covered as the sidebar closes instead of being squeezed. */}
+            {/* A fixed width, so the car is covered as the sidebar closes instead of being squeezed. */}
             <div
-              className={`shrink-0 space-y-4 border-t border-zinc-800 p-4 md:w-64 motion-safe:md:transition-[opacity,visibility] ${collapsed ? 'motion-safe:md:duration-150 md:invisible md:opacity-0' : 'motion-safe:md:delay-200 motion-safe:md:duration-300'}`}
+              className={`shrink-0 md:w-64 motion-safe:md:transition-[opacity,visibility] ${collapsed ? 'motion-safe:md:duration-150 md:invisible md:opacity-0' : 'motion-safe:md:delay-200 motion-safe:md:duration-300'}`}
             >
-              <label className="grid gap-1 text-xs text-zinc-400">
-                Team livery
-                <select
-                  value={livery.id}
-                  onChange={(e) => choose(e.target.value)}
-                  className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm text-zinc-100"
-                >
-                  {LIVERIES.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {account}
+              <GarageCar livery={livery} />
+              <div className="bg-black/55 px-4 py-3">{account}</div>
             </div>
           </div>
         </div>
       </motion.aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col bg-(--surface) md:relative md:my-2 md:mr-2 md:overflow-hidden md:rounded-2xl md:border md:border-white/10">
         <WakingBanner />
+        {/* layoutScroll: table rows that swap places would jump by the distance scrolled without it. */}
+        <motion.div layoutScroll tabIndex={-1} {...panelScroll} className="flex flex-1 flex-col outline-none md:min-h-0 md:scroll-pt-18 md:overflow-y-auto">
         <main className="flex-1">
           <div className="flex min-h-14 items-center gap-3 border-b border-zinc-800 bg-(--surface)/90 px-4 backdrop-blur md:sticky md:top-0 md:z-20">
             <button
@@ -310,6 +311,7 @@ export function Layout({ account }: { account?: ReactNode }) {
           </TopBar>
         </main>
         <footer className="px-4 pb-8 text-center text-xs text-zinc-500">Unofficial fan project. Not associated with Formula 1, the FIA or Formula One Management.</footer>
+        </motion.div>
       </div>
     </div>
   );
