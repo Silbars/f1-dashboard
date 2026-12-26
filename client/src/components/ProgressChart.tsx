@@ -74,9 +74,17 @@ export function ProgressChart({ title, metric, progress, at, onRound, hover, onH
 
   const path = (s: Series) =>
     values(s)
-      .map((v, i) => (v === null ? null : `${x(i).toFixed(1)} ${y(v).toFixed(1)}`))
+      .map((v, i) => (v === null ? null : { x: x(i), y: y(v).toFixed(1) }))
       .filter((p) => p !== null)
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${p}`)
+      .map((p, i, all) => {
+        const end = `${p.x.toFixed(1)} ${p.y}`;
+        if (i === 0) return `M${end}`;
+        if (metric === 'points') return `L${end}`;
+        // Level at every round, so a position line bends smoothly and never swings past a place the driver held.
+        const from = all[i - 1]!;
+        const mid = ((from.x + p.x) / 2).toFixed(1);
+        return `C${mid} ${from.y} ${mid} ${p.y} ${end}`;
+      })
       .join(' ');
 
   // Lines that end close together would print their names on top of each other; the higher one keeps its name.
