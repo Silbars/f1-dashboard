@@ -50,7 +50,8 @@ export function buildOverview(
       for (const e of r.entries) {
         const { teamId, teamName } = main.get(e.driverId) ?? e; // no main team: only a sprint so far
         const d = drivers.get(e.driverId) ?? { ...person(e)!, teamId, teamName, colour: colours.get(teamId) ?? null, race: {}, sprint: {}, qualifying: {} };
-        d[kind][r.round] = cell(e);
+        // Finishing order, so the first is the best: in the 1950s a driver could take over a second car mid-race.
+        d[kind][r.round] ??= cell(e);
         drivers.set(e.driverId, d);
         raced.set(e.teamId, { teamId: e.teamId, name: e.teamName, colour: colours.get(e.teamId) ?? null });
       }

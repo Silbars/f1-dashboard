@@ -5,9 +5,11 @@ import { Link } from 'react-router';
 import { Avatar } from '../components/F1Card';
 import { CountUp } from '../components/motion/CountUp';
 import { Flag } from '../components/Flag';
+import { SeasonLeaders } from '../components/SeasonLeaders';
 import { SeasonSelect } from '../components/SeasonSelect';
 import { Segmented } from '../components/Segmented';
 import { PageHeader, QueryState } from '../components/States';
+import { STATUS } from '../lib/results';
 import { useApi } from '../lib/useApi';
 import { useSeason } from '../lib/useSeason';
 
@@ -15,9 +17,6 @@ type Session = 'combined' | 'race' | 'sprint';
 type View = 'points' | 'position';
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short' });
-
-/** Jolpica's non-numeric positionText letters, as the broadcast abbreviations. */
-const STATUS: Record<string, string> = { R: 'DNF', D: 'DSQ', E: 'DSQ', W: 'DNS', F: 'DNS', N: 'NC' };
 
 const LEGEND: [label: string, className: string][] = [
   ['P1', 'bg-yellow-300 text-zinc-950'],
@@ -61,12 +60,12 @@ function Person({ p, season, strong }: { p: OverviewPerson | null; season: numbe
 function GrandPrixTable({ season, rounds }: { season: number; rounds: OverviewRound[] }) {
   const showSprint = rounds.some((r) => r.hasSprint);
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-xl ring-1 ring-zinc-800">
       <table className="w-full min-w-[40rem] text-left text-sm">
         <caption className="sr-only">{season} Grand Prix results</caption>
         <thead>
           <tr>
-            <th scope="col" className="py-2 pr-3">Round</th>
+            <th scope="col" className="p-3">Round</th>
             <th scope="col" className="pr-3">Grand Prix</th>
             <th scope="col" className="pr-3">Date</th>
             {showSprint && <th scope="col" className="pr-3">Sprint winner</th>}
@@ -77,7 +76,7 @@ function GrandPrixTable({ season, rounds }: { season: number; rounds: OverviewRo
         <tbody>
           {rounds.map((r) => (
             <tr key={r.round} className={r.winner ? '' : 'text-zinc-500'}>
-              <td className="py-2.5 pr-3 text-zinc-400">R{r.round}</td>
+              <td className="px-3 py-2.5 text-zinc-400">R{r.round}</td>
               <td className="pr-3">
                 <Link to={`/results/${season}/${r.round}`} className="inline-flex items-center gap-2.5 font-medium hover:underline">
                   <Flag country={r.country} className="h-4 w-[26px]" />
@@ -235,6 +234,7 @@ export default function SeasonResultsPage() {
             <p className="text-zinc-400">No races published for {season} yet.</p>
           ) : (
             <div className="space-y-12">
+              <SeasonLeaders data={data} season={season} />
               <div>
                 <h2 className="mb-4 text-xl font-black tracking-tight">Grand Prix results</h2>
                 <GrandPrixTable season={season} rounds={data.rounds} />

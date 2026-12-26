@@ -1,8 +1,12 @@
-import type { DriverCard, RaceResult, ResultType } from '@f1/shared';
+import type { DriverCard, Race, RaceResult, ResultEntry, ResultType } from '@f1/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Avatar } from '../components/F1Card';
-import { ActivePill } from '../components/motion/ActivePill';
+import { CardDetail, CardGrid, ColourCard } from '../components/ColourCard';
+import { Avatar, TeamBadge } from '../components/F1Card';
+import { Podium } from '../components/Podium';
+import { Segmented } from '../components/Segmented';
 import { PageHeader, QueryState } from '../components/States';
+import { type F1Team, f1Team } from '../lib/f1Media';
+import { STATUS } from '../lib/results';
 import { useApi } from '../lib/useApi';
 
 const TYPES: [ResultType, string][] = [
@@ -11,32 +15,143 @@ const TYPES: [ResultType, string][] = [
   ['qualifying', 'Qualifying'],
 ];
 
-export default function ResultsPage() {
-  const { season, round } = useParams();
-  const [params, setParams] = useSearchParams();
-  const type = (TYPES.find(([t]) => t === params.get('type'))?.[0] ?? 'race') as ResultType;
-  const q = useApi<RaceResult>(`/seasons/${season}/races/${round}/results?type=${type}`);
+const PLACES = ['Pole position', 'Second', 'Third', 'Fourth'];
 
-  const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
+const NONE = <span className="text-zinc-600">-</span>;
+
+/** The team driven for in this session, in its colours for the season. */
+const teamOf = (e: ResultEntry, season: number, drivers: DriverCard[]) =>
+  f1Team(season, e.teamId, e.teamName, drivers.find((d) => d.driverId === e.driverId)?.colour ?? null);
+
+/** The front of the grid. */
+function QualifyingCards({ entries, season, drivers }: { entries: ResultEntry[]; season: number; drivers: DriverCard[] }) {
+  return (
+    <CardGrid>
+      {entries.slice(0, 4).map((e, i) => {
+        const driver = drivers.find((d) => d.driverId === e.driverId) ?? null;
+        return (
+          <ColourCard
+            key={e.driverId}
+            compact
+            label={PLACES[i]!}
+            name={driver?.familyName ?? e.driverName}
+            season={season}
+            team={teamOf(e, season, drivers)}
+            subject={{ driver, code: e.driverCode }}
+            to={`/drivers/${season}/${e.driverId}`}
+            note={
+              <>
+                <span className="block font-f1 text-lg leading-7 font-medium whitespace-nowrap tabular-nums @min-[11.5rem]:text-[clamp(1rem,8.5cqi,1.5rem)] @min-[14rem]:leading-9">{e.q3 ?? e.q2 ?? e.q1 ?? '-'}</span>
+                <CardDetail>{e.teamName}</CardDetail>
+              </>
+            }
+          />
+        );
+      })}
+    </CardGrid>
+  );
+}
+
+/** The team's logo on its colour, or its initial in seasons without logos. */
+function TeamMark({ season, team }: { season: number; team: F1Team }) {
+  if (team.slug) return <TeamBadge season={season} team={team} className="size-7 p-1" />;
+  return (
+    <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: team.dark }}>
+      {team.name[0]}
+    </span>
+  );
+}
+
+function ResultsTable({ r, season, type, drivers }: { r: RaceResult; season: number; type: ResultType; drivers: DriverCard[] }) {
+  return (
+    <div className="overflow-x-auto rounded-xl ring-1 ring-zinc-800">
+      <table className="w-full min-w-[40rem] text-left text-sm">
+        <caption className="sr-only">
+          {r.raceName} {type} results
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" className="w-16 p-3">Pos</th>
+            <th scope="col" className="pr-3">Driver</th>
+            <th scope="col" className="pr-3">Team</th>
+            {type === 'qualifying' ? (
+              <>
+                <th scope="col" className="pr-3">Q1</th>
+                <th scope="col" className="pr-3">Q2</th>
+                <th scope="col" className="pr-3">Q3</th>
+              </>
+            ) : (
+              <>
+                <th scope="col" className="pr-3">Grid</th>
+                <th scope="col" className="pr-3">Laps</th>
+                <th scope="col" className="pr-3">Time / status</th>
+                <th scope="col" className="pr-3 text-right">Pts</th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {/* The index: a 1950s driver who took over a second car is listed twice. */}
+          {r.entries.map((e, i) => (
+            <tr key={`${e.driverId}-${i}`}>
+              <td className={`px-3 py-2.5 font-semibold ${STATUS[e.positionText] ? 'text-red-300' : ''}`}>{STATUS[e.positionText] ?? e.positionText}</td>
+              <td className="pr-3">
+                <Link to={`/drivers/${season}/${e.driverId}`} className="inline-flex items-center gap-2 font-medium whitespace-nowrap hover:underline">
+                  <Avatar season={season} driver={drivers.find((d) => d.driverId === e.driverId)} teamId={e.teamId} code={e.driverCode} colour={null} />
+                  {e.driverName}
+                </Link>
+              </td>
+              <td className="pr-3 text-zinc-400">
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <TeamMark season={season} team={teamOf(e, season, drivers)} />
+                  {e.teamName}
+                </span>
+              </td>
+              {type === 'qualifying' ? (
+                <>
+                  <td className="pr-3">{e.q1 ?? NONE}</td>
+                  <td className="pr-3">{e.q2 ?? NONE}</td>
+                  <td className="pr-3">{e.q3 ?? NONE}</td>
+                </>
+              ) : (
+                <>
+                  <td className="pr-3 text-zinc-400">{e.grid ?? NONE}</td>
+                  <td className="pr-3 text-zinc-400">{e.laps ?? NONE}</td>
+                  <td className="pr-3">{e.time ?? e.status ?? NONE}</td>
+                  <td className="pr-3 text-right text-base font-black">{e.points}</td>
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function ResultsPage() {
+  const params = useParams();
+  const season = Number(params.season);
+  const [search, setSearch] = useSearchParams();
+  const results = `/seasons/${season}/races/${params.round}/results`;
+  const schedule = useApi<Race[]>(`/seasons/${season}/schedule`).data?.data;
+  // Until the schedule is here, a link straight to a sprint is taken at its word.
+  const hasSprint = schedule ? schedule.some((r) => r.round === Number(params.round) && r.sessions.some((s) => s.type === 'sprint')) : search.get('type') === 'sprint';
+  // Qualifying data starts in 1994; the season decides until the answer for this race is here.
+  const qualifying = useApi<RaceResult>(`${results}?type=qualifying`).data?.data;
+  const hasQualifying = qualifying ? qualifying.entries.length > 0 : season >= 1994;
+  const types = TYPES.filter(([t]) => (t !== 'sprint' || hasSprint) && (t !== 'qualifying' || hasQualifying));
+  const [type, label] = types.find(([t]) => t === search.get('type')) ?? types[0]!;
+  const q = useApi<RaceResult>(`${results}?type=${type}`);
+  const drivers = useApi<DriverCard[]>(`/seasons/${season}/drivers`).data?.data ?? [];
 
   return (
     <section>
-      <Link to={`/results?season=${season}`} className="mb-3 inline-block text-sm text-zinc-400 hover:text-white">
-        ← {season} Results
-      </Link>
-      <div role="group" aria-label="Session" className="mb-4 flex gap-2">
-        {TYPES.map(([t, label]) => (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={t === type}
-            onClick={() => setParams({ type: t }, { replace: true })}
-            className={`relative rounded px-3 py-1 text-sm ${t === type ? 'text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
-          >
-            {t === type && <ActivePill id="result-type" className="inset-0 bg-accent" />}
-            <span className="relative">{label}</span>
-          </button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <Link to={`/results?season=${season}`} className="text-sm text-zinc-400 hover:text-white">
+          ← {season} Results
+        </Link>
+        <Segmented label="Session" value={type} options={types} onChange={(t) => setSearch({ type: t }, { replace: true })} />
       </div>
       <QueryState q={q}>
         {(r) => (
@@ -45,62 +160,17 @@ export default function ResultsPage() {
             {r.entries.length === 0 ? (
               <p className="text-zinc-400">No results yet for this session.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <caption className="sr-only">
-                    {r.raceName} {type} results
-                  </caption>
-                  <thead className="text-zinc-400">
-                    <tr>
-                      <th className="py-2 pr-3">Pos</th>
-                      <th className="pr-3">Driver</th>
-                      <th className="pr-3">Team</th>
-                      {type === 'qualifying' ? (
-                        <>
-                          <th className="pr-3">Q1</th>
-                          <th className="pr-3">Q2</th>
-                          <th className="pr-3">Q3</th>
-                        </>
-                      ) : (
-                        <>
-                          <th className="pr-3">Grid</th>
-                          <th className="pr-3">Laps</th>
-                          <th className="pr-3">Time / status</th>
-                          <th className="pr-3 text-right">Pts</th>
-                        </>
-                      )}
-                    </tr>
-                  </thead>
-                  {/* The key replays the rows' entrance for each session; drivers appear in all three. */}
-                  <tbody key={type}>
-                    {r.entries.map((e) => (
-                      <tr key={e.driverId} className="border-t border-zinc-800">
-                        <td className="py-2 pr-3 font-semibold">{e.positionText}</td>
-                        <td className="pr-3">
-                          <Link to={`/drivers/${season}/${e.driverId}`} className="inline-flex items-center gap-2.5 py-1 hover:underline">
-                            <Avatar season={Number(season)} driver={cards.data?.data.find((c) => c.driverId === e.driverId)} teamId={e.teamId} code={e.driverCode} colour={null} />
-                            {e.driverName}
-                          </Link>
-                        </td>
-                        <td className="pr-3 text-zinc-400">{e.teamName}</td>
-                        {type === 'qualifying' ? (
-                          <>
-                            <td className="pr-3 tabular-nums">{e.q1 ?? '—'}</td>
-                            <td className="pr-3 tabular-nums">{e.q2 ?? '—'}</td>
-                            <td className="pr-3 tabular-nums">{e.q3 ?? '—'}</td>
-                          </>
-                        ) : (
-                          <>
-                            <td className="pr-3">{e.grid ?? '—'}</td>
-                            <td className="pr-3">{e.laps ?? '—'}</td>
-                            <td className="pr-3 tabular-nums">{e.time ?? e.status ?? '—'}</td>
-                            <td className="pr-3 text-right font-semibold">{e.points}</td>
-                          </>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              // The key replays the entrance for each session; drivers appear in all three.
+              <div key={type}>
+                <h2 className="mb-4 text-xl font-black tracking-tight">{label} results</h2>
+                {type === 'qualifying' ? (
+                  <QualifyingCards entries={r.entries} season={season} drivers={drivers} />
+                ) : (
+                  <Podium entries={r.entries} season={season} drivers={drivers} teamOf={(e) => teamOf(e, season, drivers)} />
+                )}
+                <div className="mt-6">
+                  <ResultsTable r={r} season={season} type={type} drivers={drivers} />
+                </div>
               </div>
             )}
           </>
