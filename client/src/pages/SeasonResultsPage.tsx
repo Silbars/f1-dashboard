@@ -149,7 +149,7 @@ function Matrix({ data, season }: { data: SeasonOverview; season: number }) {
       <div className="overflow-x-auto rounded-xl ring-1 ring-zinc-800">
         <table className="w-full border-separate border-spacing-0 text-left text-sm">
           <caption className="sr-only">
-            {season} driver {view} by round, {session === 'race' ? 'Grand Prix' : session}
+            {season} Driver {view} by round, {session === 'race' ? 'Grand Prix' : session}
           </caption>
           <thead>
             <tr>
@@ -226,7 +226,7 @@ export default function SeasonResultsPage() {
   const q = useApi<SeasonOverview>(`/seasons/${season}/overview`);
   return (
     <section>
-      <PageHeader title={`${season} results`}>
+      <PageHeader title="Results">
         <SeasonSelect value={season} onChange={setSeason} />
       </PageHeader>
       <QueryState q={q}>

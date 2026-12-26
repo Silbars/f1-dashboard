@@ -52,7 +52,7 @@ export default function HeadToHeadPage() {
 
   return (
     <section>
-      <PageHeader title={`${season} head-to-head`}>
+      <PageHeader title="Head-to-Head">
         <SeasonSelect value={season} onChange={changeSeason} />
       </PageHeader>
       <QueryState q={drivers}>
@@ -219,7 +219,7 @@ function Summary({ h, season, cards }: { h: HeadToHead; season: number; cards: D
       </div>
       <table className="mt-3 w-full text-left text-sm">
         <caption className="sr-only">
-          {season} season, {h.a.driver.givenName} {h.a.driver.familyName} against {h.b.driver.givenName} {h.b.driver.familyName}
+          {season} Season, {h.a.driver.givenName} {h.a.driver.familyName} against {h.b.driver.givenName} {h.b.driver.familyName}
         </caption>
         <thead>
           <tr>

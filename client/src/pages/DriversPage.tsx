@@ -13,7 +13,7 @@ export default function DriversPage() {
   const q = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
   return (
     <section className="@container">
-      <PageHeader title={`${season} drivers`}>
+      <PageHeader title="Drivers">
         <SeasonSelect value={season} onChange={setSeason} />
       </PageHeader>
       <QueryState q={q}>
