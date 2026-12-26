@@ -1,0 +1,47 @@
+import type { Race } from '@f1/shared';
+
+/** Every circuit raced since 2007. Without an entry a race shows only the viewer's time; add new circuits here. */
+export const CIRCUIT_TIME_ZONE: Record<string, string> = {
+  albert_park: 'Australia/Melbourne',
+  americas: 'America/Chicago',
+  bahrain: 'Asia/Bahrain',
+  baku: 'Asia/Baku',
+  buddh: 'Asia/Kolkata',
+  catalunya: 'Europe/Madrid',
+  fuji: 'Asia/Tokyo',
+  hockenheimring: 'Europe/Berlin',
+  hungaroring: 'Europe/Budapest',
+  imola: 'Europe/Rome',
+  indianapolis: 'America/Indiana/Indianapolis',
+  interlagos: 'America/Sao_Paulo',
+  istanbul: 'Europe/Istanbul',
+  jeddah: 'Asia/Riyadh',
+  losail: 'Asia/Qatar',
+  madring: 'Europe/Madrid',
+  magny_cours: 'Europe/Paris',
+  marina_bay: 'Asia/Singapore',
+  miami: 'America/New_York',
+  monaco: 'Europe/Monaco',
+  monza: 'Europe/Rome',
+  mugello: 'Europe/Rome',
+  nurburgring: 'Europe/Berlin',
+  portimao: 'Europe/Lisbon',
+  red_bull_ring: 'Europe/Vienna',
+  ricard: 'Europe/Paris',
+  rodriguez: 'America/Mexico_City',
+  sepang: 'Asia/Kuala_Lumpur',
+  shanghai: 'Asia/Shanghai',
+  silverstone: 'Europe/London',
+  sochi: 'Europe/Moscow',
+  spa: 'Europe/Brussels',
+  suzuka: 'Asia/Tokyo',
+  valencia: 'Europe/Madrid',
+  vegas: 'America/Los_Angeles',
+  villeneuve: 'America/Toronto',
+  yas_marina: 'Asia/Dubai',
+  yeongam: 'Asia/Seoul',
+  zandvoort: 'Europe/Amsterdam',
+};
+
+/** Undefined before 2007: earlier seasons have no start times, or (2005 and 2006) European ones that Jolpica marks as GMT. */
+export const circuitTimeZone = (r: Race): string | undefined => (r.season >= 2007 ? CIRCUIT_TIME_ZONE[r.circuit.id] : undefined);

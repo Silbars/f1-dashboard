@@ -1,5 +1,5 @@
 import type { DriverCard, OverviewPerson, Race, SeasonOverview } from '@f1/shared';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -8,8 +8,10 @@ import { ACCENT, Avatar, NEUTRAL, Surface, tint } from '../components/F1Card';
 import { Flag } from '../components/Flag';
 import { Reveal } from '../components/motion/Reveal';
 import { SeasonSelect } from '../components/SeasonSelect';
+import { Segmented } from '../components/Segmented';
 import { PageHeader, QueryState } from '../components/States';
-import { dayRange, SESSION_LABEL, sessionWhen } from '../lib/format';
+import { circuitTimeZone } from '../lib/circuitTimeZone';
+import { dayRange, gmtOffset, SESSION_LABEL, sessionWhen } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { useSeason } from '../lib/useSeason';
 
@@ -18,19 +20,28 @@ const ScheduleMap = lazy(() => import('../components/ScheduleMap'));
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 
 type Status = 'Next' | 'Completed' | 'Upcoming';
+/** Whose clock the page shows: the viewer's or the circuit's. */
+type Clock = 'local' | 'circuit';
+interface ClockProps {
+  clock: Clock;
+  setClock: (c: Clock) => void;
+}
 
+const zoneOf = (r: Race, clock: Clock) => (clock === 'circuit' ? circuitTimeZone(r) : undefined);
+
+/** See-through, so the tags take on the colour of the card behind them in every livery. */
 const pillClass: Record<Status, string> = {
   Next: 'bg-accent text-accent-ink',
-  Completed: 'bg-zinc-800 text-zinc-300',
-  Upcoming: 'ring-1 ring-inset ring-zinc-600 text-zinc-200',
+  Completed: 'bg-white/15 text-white',
+  Upcoming: 'ring-1 ring-inset ring-white/30 text-white',
 };
 
 function Tags({ race, status }: { race: Race; status: Status }) {
   return (
     <span className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap">
-      <span className="tabular-nums text-zinc-300">Round {race.round}</span>
+      <span className="tabular-nums text-zinc-200">Round {race.round}</span>
       <span className={`rounded-full px-2 py-0.5 ${pillClass[status]}`}>{status}</span>
-      {race.sessions.some((s) => s.type === 'sprint') && <span className="rounded-full bg-accent-2/15 px-2 py-0.5 text-accent-2">Sprint</span>}
+      {race.sessions.some((s) => s.type === 'sprint') && <span className="rounded-full bg-white px-2 py-0.5 text-(--dark,var(--color-zinc-950))">Sprint</span>}
     </span>
   );
 }
@@ -44,7 +55,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function RaceDetails({ race, status, season }: { race: Race; status: Status; season: number }) {
+function RaceDetails({ race, status, season, clock, setClock }: { race: Race; status: Status; season: number } & ClockProps) {
   const overview = useApi<SeasonOverview>(`/seasons/${season}/overview`);
   const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
   const person = (p: OverviewPerson) => (
@@ -54,6 +65,9 @@ function RaceDetails({ race, status, season }: { race: Race; status: Status; sea
     </span>
   );
   const result = overview.data?.data.rounds.find((r) => r.round === race.round);
+  const zone = zoneOf(race, clock);
+  const raceStart = race.sessions.at(-1)?.startsAt;
+  const timed = raceStart !== undefined && sessionWhen(raceStart).time !== null;
   const begun = race.sessions[0] !== undefined && Date.parse(race.sessions[0].startsAt) < Date.now();
   return (
     <section
@@ -69,7 +83,7 @@ function RaceDetails({ race, status, season }: { race: Race; status: Status; sea
           </h2>
           <p className="mt-1 text-sm text-zinc-400">{race.circuit.name}</p>
           <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-zinc-900 p-3">
-            <Fact label="Weekend">{dayRange(race)}</Fact>
+            <Fact label="Weekend">{dayRange(race, zone)}</Fact>
             <Fact label="Location">{race.circuit.locality}</Fact>
             {result?.winner && <Fact label="Winner">{person(result.winner)}</Fact>}
             {result?.poleman && <Fact label="Pole">{person(result.poleman)}</Fact>}
@@ -77,19 +91,30 @@ function RaceDetails({ race, status, season }: { race: Race; status: Status; sea
           {begun && (
             <Link
               to={`/results/${season}/${race.round}`}
-              className="mt-3 block rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-accent-ink transition-colors hover:bg-accent-hi"
+              className="group relative isolate mt-3 flex h-12 items-center justify-between overflow-hidden rounded-lg px-4 font-f1 font-medium text-white transition-[filter] hover:brightness-125"
+              style={tint(ACCENT)}
             >
+              <Surface />
               Full results
+              <ArrowRight size={20} aria-hidden className="transition-transform motion-safe:group-hover:translate-x-1" />
             </Link>
           )}
         </div>
         <div>
-          <h3 className="text-sm font-bold">
-            Sessions <span className="font-normal text-zinc-400">in your time</span>
-          </h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-bold">Sessions</h3>
+            {timed && circuitTimeZone(race) && (
+              <Segmented label="Time" value={clock} options={[['local', 'Local'], ['circuit', 'Circuit']]} onChange={setClock} tag />
+            )}
+          </div>
+          {timed && (
+            <p className="mt-1 text-xs text-zinc-400">
+              {zone ? `${race.circuit.locality} time` : 'Your time'} ({gmtOffset(raceStart, zone)})
+            </p>
+          )}
           <ul className="mt-2 text-sm">
             {race.sessions.map((s) => {
-              const { day, time } = sessionWhen(s.startsAt);
+              const { day, time } = sessionWhen(s.startsAt, zone);
               return (
                 <li key={s.type} className={`flex gap-3 rounded-md px-2 py-1 ${s.type === 'race' ? 'bg-accent/20 font-semibold' : 'text-zinc-300'}`}>
                   <span className="flex-1">{SESSION_LABEL[s.type]}</span>
@@ -109,9 +134,9 @@ function RaceDetails({ race, status, season }: { race: Race; status: Status; sea
 
 const arrow = 'grid size-9 place-items-center rounded-full bg-zinc-900 ring-1 ring-white/15 transition-colors hover:bg-zinc-800 disabled:opacity-40';
 
-function Calendar({ races, season }: { races: Race[]; season: number }) {
+function Calendar({ races, season, clock, setClock }: { races: Race[]; season: number } & ClockProps) {
   // null until the viewer picks a race; the map shows the whole calendar until then.
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useState<{ round: number } | null>(null);
   const row = useRef<HTMLOListElement>(null);
 
   const isPast = (r: Race) => {
@@ -120,7 +145,7 @@ function Calendar({ races, season }: { races: Race[]; season: number }) {
   };
   const nextRound = races.find((r) => !isPast(r))?.round;
   const statusOf = (r: Race): Status => (isPast(r) ? 'Completed' : r.round === nextRound ? 'Next' : 'Upcoming');
-  const at = Math.max(0, races.findIndex((r) => r.round === (picked ?? nextRound)));
+  const at = Math.max(0, races.findIndex((r) => r.round === (picked?.round ?? nextRound)));
   const race = races[at]!;
 
   // Slides the chosen card to the middle of the row, without moving the page.
@@ -135,7 +160,7 @@ function Calendar({ races, season }: { races: Race[]; season: number }) {
       <div className="h-72 overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 sm:h-[26rem] xl:absolute xl:inset-0 xl:h-auto">
         {MAPBOX_TOKEN ? (
           <Suspense fallback={<div className="h-full animate-pulse bg-zinc-900" />}>
-            <ScheduleMap races={races} nextRound={nextRound} current={race.round} zoomed={picked !== null} onPick={setPicked} token={MAPBOX_TOKEN} />
+            <ScheduleMap races={races} nextRound={nextRound} current={race.round} picked={picked} onPick={setPicked} token={MAPBOX_TOKEN} />
           </Suspense>
         ) : (
           race.circuit.outline && (
@@ -148,10 +173,10 @@ function Calendar({ races, season }: { races: Race[]; season: number }) {
 
       <div className="min-w-0 xl:absolute xl:inset-x-0 xl:bottom-9">
         <div className="mb-2 flex items-center gap-2 xl:px-4">
-          <button type="button" aria-label="Previous race" disabled={at === 0} onClick={() => setPicked(races[at - 1]!.round)} className={arrow}>
+          <button type="button" aria-label="Previous race" disabled={at === 0} onClick={() => setPicked({ round: races[at - 1]!.round })} className={arrow}>
             <ChevronLeft size={18} strokeWidth={1.75} aria-hidden />
           </button>
-          <button type="button" aria-label="Next race" disabled={at === races.length - 1} onClick={() => setPicked(races[at + 1]!.round)} className={arrow}>
+          <button type="button" aria-label="Next race" disabled={at === races.length - 1} onClick={() => setPicked({ round: races[at + 1]!.round })} className={arrow}>
             <ChevronRight size={18} strokeWidth={1.75} aria-hidden />
           </button>
           {MAPBOX_TOKEN && picked !== null && (
@@ -173,7 +198,7 @@ function Calendar({ races, season }: { races: Race[]; season: number }) {
                 <button
                   type="button"
                   aria-pressed={i === at}
-                  onClick={() => setPicked(r.round)}
+                  onClick={() => setPicked({ round: r.round })}
                   className="group relative isolate flex h-32 w-80 flex-col justify-between overflow-hidden rounded-lg p-4 text-left text-white"
                   style={tint(i === at ? ACCENT : NEUTRAL)}
                 >
@@ -186,12 +211,13 @@ function Calendar({ races, season }: { races: Race[]; season: number }) {
                         <span className="truncate">{r.circuit.country}</span>
                       </span>
                       <span className="mt-1 block truncate font-f1-text text-sm text-zinc-200">{r.circuit.locality}</span>
-                      <span className="block font-f1-text text-sm text-zinc-200">{dayRange(r)}</span>
+                      <span className="block font-f1-text text-sm text-zinc-200">{dayRange(r, zoneOf(r, clock))}</span>
                     </span>
                     {r.circuit.outline && (
                       <CircuitThumb
                         outline={r.circuit.outline}
                         next={status === 'Next'}
+                        height={187} // h-16 by w-24
                         className={`h-16 w-24 shrink-0 [&_circle]:[r:10px] [&_path]:stroke-5 ${status === 'Completed' && i !== at ? 'text-zinc-400' : 'text-white'}`}
                       />
                     )}
@@ -203,13 +229,14 @@ function Calendar({ races, season }: { races: Race[]; season: number }) {
         </ol>
       </div>
 
-      <RaceDetails race={race} status={statusOf(race)} season={season} />
+      <RaceDetails race={race} status={statusOf(race)} season={season} clock={clock} setClock={setClock} />
     </div>
   );
 }
 
 export default function SchedulePage() {
   const [season, setSeason] = useSeason();
+  const [clock, setClock] = useState<Clock>('local');
   const q = useApi<Race[]>(`/seasons/${season}/schedule`);
   return (
     <section>
@@ -218,7 +245,7 @@ export default function SchedulePage() {
       </PageHeader>
       <QueryState q={q}>
         {(races) =>
-          races.length === 0 ? <p className="text-zinc-400">No races published for {season} yet.</p> : <Calendar key={season} races={races} season={season} />
+          races.length === 0 ? <p className="text-zinc-400">No races published for {season} yet.</p> : <Calendar key={season} races={races} season={season} clock={clock} setClock={setClock} />
         }
       </QueryState>
     </section>

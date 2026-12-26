@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../components/F1Card';
 import { CountUp } from '../components/motion/CountUp';
-import { ActivePill } from '../components/motion/ActivePill';
 import { Flag } from '../components/Flag';
 import { SeasonSelect } from '../components/SeasonSelect';
+import { Segmented } from '../components/Segmented';
 import { PageHeader, QueryState } from '../components/States';
 import { useApi } from '../lib/useApi';
 import { useSeason } from '../lib/useSeason';
@@ -55,28 +55,6 @@ function Person({ p, season, strong }: { p: OverviewPerson | null; season: numbe
         <span className="lg:hidden">{p.code ?? p.name}</span>
       </span>
     </Link>
-  );
-}
-
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="flex items-center gap-2 text-sm">
-      <span className="text-zinc-400">{label}</span>
-      <div className="flex rounded bg-zinc-900 p-0.5 ring-1 ring-zinc-800">
-        {options.map(([v, text]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={v === value}
-            onClick={() => onChange(v)}
-            className={`relative rounded px-3 py-1 font-medium transition-colors ${v === value ? 'text-accent-ink' : 'text-zinc-300 hover:text-white'}`}
-          >
-            {v === value && <ActivePill id={label} className="inset-0 bg-accent" />}
-            <span className="relative">{text}</span>
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 

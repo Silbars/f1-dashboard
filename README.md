@@ -24,7 +24,7 @@ The server sits between the browser and the two APIs. It queues and caches every
 ## Features
 
 - **Home**: a live countdown to the next session, season progress (rounds completed out of the total), the top 10 of the drivers' and constructors' standings, and, when logged in, your favourite driver and team with their current position and points.
-- **Schedule**: a large map with a pin per circuit, a details panel for the chosen race (flag, circuit, dates, every session in your local time zone, winner and pole) and a sideways row of race cards with a "Sprint" tag, a Completed / Next / Upcoming status and the circuit layout. Choosing a race flies the map to its circuit. A season selector goes back to 1950. Each round links to its results.
+- **Schedule**: a large map with a numbered pin per circuit, which gives way to the track as a raised white line once you zoom in, a details panel for the chosen race (flag, circuit, dates, every session in your time or the circuit's, winner and pole) and a sideways row of race cards with a "Sprint" tag, a Completed / Next / Upcoming status and the circuit layout. Choosing a race flies the map to its circuit, and a compass dial turns the map: drag it round for any direction, click it for north. A season selector goes back to 1950. Each round links to its results.
 - **Results** (`/results`): a season overview with a Grand Prix table (winner, pole and sprint winner per round) and a driver matrix of points or positions by round, switchable between combined, Grand Prix and sprint. Each round also has its own page with race, sprint and qualifying results, switchable with tabs.
 - **Standings**: drivers' and constructors' championship tables for any season, linking to each driver's or team's page.
 - **Drivers and Teams**: cards laid out like the ones on formula1.com, with its driver photos, number lettering, cars and team logos from 2024 on (earlier seasons use OpenF1 headshots, or the driver's code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
@@ -221,6 +221,7 @@ Read and validated at startup in `server/src/config.ts`; the server refuses to s
 
 - **[Jolpica-F1](https://github.com/jolpica/jolpica-f1)**: schedules, results, standings, drivers and teams, through its Ergast-compatible API at `api.jolpi.ca`. Thanks to the Jolpica maintainers for keeping the Ergast data alive.
 - **[OpenF1](https://openf1.org)**: car positions, laps, gaps, tyre stints, race-control messages and team colours for the race replay, plus driver headshots and circuit outlines for the cards and the schedule, on its free tier. Used non-commercially.
+- **[bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)**: surveyed circuit traces, used once to measure where each OpenF1 outline sits on the map (`client/src/lib/trackOnMap.ts`).
 - **[flagcdn.com](https://flagcdn.com)**: the country flags on the Schedule, saved as small PNGs in `client/public/flags`.
 
 - **[formula1.com](https://www.formula1.com)**: driver photos, number lettering, car images, team logos and the Formula1 typeface used across the app, loaded from its servers (`client/src/lib/f1Media.ts`). The card background patterns (`client/public/f1`) and round flags (`client/public/flags/round`) are saved copies.
