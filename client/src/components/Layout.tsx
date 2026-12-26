@@ -7,6 +7,7 @@ import {
   type Icon,
   SwordIcon,
   TrophyIcon,
+  UserCircleIcon,
   UserIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react';
@@ -87,7 +88,7 @@ function LoadingBar() {
 }
 
 /** Render's free tier sleeps; the first request can take about a minute. */
-function WakingBanner() {
+export function WakingBanner() {
   const fetching = useIsFetching() > 0;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -103,6 +104,10 @@ function WakingBanner() {
   );
 }
 
+export function Disclaimer() {
+  return <footer className="px-4 pb-8 text-center text-xs text-zinc-500">Unofficial fan project. Not associated with Formula 1, the FIA or Formula One Management.</footer>;
+}
+
 export function AccountMenu() {
   const me = useMe();
   const qc = useQueryClient();
@@ -110,7 +115,7 @@ export function AccountMenu() {
   const logout = useMutation({
     mutationFn: () => api.post('/auth/logout'),
     onSuccess: async () => {
-      // Leave protected pages before clearing the session, or RequireAuth bounces through /login.
+      // Leave the profile page before clearing the session, or it bounces through /login.
       navigate('/');
       qc.setQueryData(['me'], null);
       await qc.invalidateQueries({ queryKey: ['/home'] });
@@ -137,6 +142,25 @@ export function AccountMenu() {
         </span>
       )}
     </div>
+  );
+}
+
+/** The way to the profile in the closed sidebar, once logged in. Logging in and out takes the open sidebar. */
+function ProfileIcon({ collapsed }: { collapsed: boolean }) {
+  const me = useMe();
+  if (!me.data) return null;
+  const label = `Profile: ${me.data.displayName}`;
+  return (
+    <NavLink
+      to="/profile"
+      aria-label={label}
+      title={label}
+      className={({ isActive }) =>
+        `absolute inset-x-3 bottom-3 grid h-9 place-items-center rounded-lg max-md:hidden motion-safe:transition-[opacity,visibility,background-color] ${isActive ? 'bg-white/15' : 'hover:bg-white/10'} ${collapsed ? 'motion-safe:duration-300' : 'invisible opacity-0 motion-safe:duration-150'}`
+      }
+    >
+      <UserCircleIcon aria-hidden size={20} weight="fill" />
+    </NavLink>
   );
 }
 
@@ -271,6 +295,7 @@ export function Layout({ account }: { account?: ReactNode }) {
             </div>
           </div>
         </div>
+        <ProfileIcon collapsed={collapsed} />
       </motion.aside>
 
       <div className="flex min-w-0 flex-1 flex-col bg-(--surface) md:relative md:my-2 md:mr-2 md:overflow-hidden md:rounded-2xl md:border md:border-white/10">
@@ -303,7 +328,7 @@ export function Layout({ account }: { account?: ReactNode }) {
             </div>
           </TopBar>
         </main>
-        <footer className="px-4 pb-8 text-center text-xs text-zinc-500">Unofficial fan project. Not associated with Formula 1, the FIA or Formula One Management.</footer>
+        <Disclaimer />
         </motion.div>
       </div>
     </div>
