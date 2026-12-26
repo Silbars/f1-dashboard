@@ -72,6 +72,14 @@ describe('buildOverview', () => {
     expect(buildOverview(2025, schedule, [], [], qualifying, teams).drivers).toEqual([]);
   });
 
+  it('keeps the better result of a driver who took over a second car', () => {
+    const [first] = races;
+    const norris = first!.entries.find((e) => e.driverId === 'norris')!;
+    const shared = { ...first!, entries: [...first!.entries, { ...norris, position: 20, positionText: '20', status: 'Engine', points: 0 }] };
+    const { drivers } = buildOverview(2025, schedule, [shared], [], [], teams);
+    expect(drivers.find((d) => d.driverId === 'norris')!.race[1]).toMatchObject({ positionText: '1', points: 25 });
+  });
+
   it('is empty before any session has run', () => {
     expect(buildOverview(2030, schedule, [], [], [], teams)).toMatchObject({ drivers: [], teams: [] });
   });
