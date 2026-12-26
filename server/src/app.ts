@@ -23,7 +23,7 @@ export function createApp(opts: { clientDir?: string } = {}) {
           connectSrc: ["'self'", 'https://api.mapbox.com', 'https://*.tiles.mapbox.com', 'https://events.mapbox.com'],
           workerSrc: ["'self'", 'blob:'],
           childSrc: ["'self'", 'blob:'],
-          imgSrc: ["'self'", 'data:', 'blob:', 'https://media.formula1.com'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://media.formula1.com', 'https://www.formula1.com'], // driver, car and logo images; www has the 2023 headshots
         },
       },
     }),

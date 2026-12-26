@@ -18,6 +18,16 @@ describe('buildDriverCards', () => {
     expect(cards[0]).toMatchObject({ driverId: 'norris', teamId: 'mclaren', colour: '#F47600', headshot: 'https://img/nor.png' });
   });
 
+  it('keeps a driver with the team they raced for most, whenever they stood in elsewhere', () => {
+    const [first] = races;
+    const season = (...ids: string[]) =>
+      ids.map((teamId, i) => ({ ...first!, round: i + 1, entries: first!.entries.map((e) => (e.driverId === 'norris' ? { ...e, teamId } : e)) }));
+    const teamOf = (...ids: string[]) => buildDriverCards(drivers, season(...ids), teams, photos).find((d) => d.driverId === 'norris')!.teamId;
+    expect(teamOf('rb', 'rb', 'red_bull')).toBe('rb');
+    expect(teamOf('red_bull', 'rb', 'rb')).toBe('rb');
+    expect(teamOf('rb', 'red_bull')).toBe('red_bull');
+  });
+
   it('has no photo for a driver OpenF1 did not list', () => {
     expect(cards.find((d) => d.driverId === 'hamilton')?.headshot).toBeNull();
   });

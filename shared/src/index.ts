@@ -57,8 +57,10 @@ export interface RaceResult {
 
 /** One driver's result in one session. positionText is a number when classified, else R, D, W, N, F or E. */
 export interface OverviewCell {
+  position: number | null; // retirees have one too; positionText says how the session ended
   positionText: string;
   points: number;
+  teamId: string; // the team driven for that day; drivers can switch mid-season
 }
 
 export interface OverviewPerson {
@@ -84,13 +86,21 @@ export interface OverviewDriver extends OverviewPerson {
   teamName: string;
   race: Record<number, OverviewCell>; // keyed by round
   sprint: Record<number, OverviewCell>;
+  qualifying: Record<number, OverviewCell>;
 }
 
-/** Every round of a season (raced or not) and every driver's race and sprint result in each. */
+export interface OverviewTeam {
+  teamId: string;
+  name: string;
+  colour: string | null;
+}
+
+/** Every round of a season (raced or not) and every driver's race, sprint and qualifying result in each. */
 export interface SeasonOverview {
   season: number;
   rounds: OverviewRound[];
   drivers: OverviewDriver[];
+  teams: OverviewTeam[]; // every team that raced
 }
 
 export type StandingsKind = 'driver' | 'constructor';
@@ -130,7 +140,7 @@ export interface Team {
   colour: string | null; // '#RRGGBB', from server/src/services/teamColours.ts
 }
 
-/** A driver as the drivers page lists them: current team from the season's results, photo from OpenF1. */
+/** A driver as the drivers page lists them: the team they raced for most that season, photo from OpenF1. */
 export interface DriverCard extends Driver {
   headshot: string | null;
   teamId: string | null; // null before the driver has raced
@@ -147,7 +157,7 @@ export interface TeamCardDriver {
 }
 
 export interface TeamCard extends Team {
-  drivers: TeamCardDriver[]; // current line-up, most points first
+  drivers: TeamCardDriver[]; // most points first
 }
 
 export interface DriverSeasonRow {
@@ -164,7 +174,7 @@ export interface DriverSeasonRow {
 export interface DriverDetail {
   season: number;
   driver: Driver;
-  teams: Team[];
+  teams: Team[]; // the one raced for most first
   results: DriverSeasonRow[];
   totalPoints: number; // race + sprint points
 }

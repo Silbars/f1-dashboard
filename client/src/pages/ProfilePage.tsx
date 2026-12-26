@@ -1,17 +1,21 @@
-import type { Driver, PublicUser, Team } from '@f1/shared';
+import type { DriverCard, PublicUser, TeamCard } from '@f1/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router';
-import { Loading } from '../components/States';
+import { DriverTile, TeamTile } from '../components/F1Card';
+import { shortTeam } from '../components/PaddockCard';
+import { Loading, PageHeader } from '../components/States';
 import { api } from '../lib/api';
+import { f1Team } from '../lib/f1Media';
 import { useApi } from '../lib/useApi';
 import { useMe } from '../lib/useMe';
+import { THIS_YEAR } from '../lib/useSeason';
 
 export default function ProfilePage() {
   const me = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const drivers = useApi<Driver[]>('/seasons/current/drivers');
-  const teams = useApi<Team[]>('/seasons/current/teams');
+  const drivers = useApi<DriverCard[]>('/seasons/current/drivers');
+  const teams = useApi<TeamCard[]>('/seasons/current/teams');
 
   const update = useMutation({
     mutationFn: (patch: Partial<Pick<PublicUser, 'favouriteDriverId' | 'favouriteTeamId'>>) => api.patch<{ user: PublicUser }>('/users/me', patch),
@@ -33,11 +37,13 @@ export default function ProfilePage() {
   if (me.isPending) return <Loading />;
   if (!me.data) return <Navigate to="/login" replace />;
   const user = me.data;
+  const driver = drivers.data?.data.find((d) => d.driverId === user.favouriteDriverId);
+  const team = teams.data?.data.find((t) => t.teamId === user.favouriteTeamId);
   const selectClass = 'w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2';
 
   return (
-    <section className="mx-auto grid max-w-md gap-6">
-      <h1 className="text-2xl font-bold">{user.displayName}</h1>
+    <section className="stagger mx-auto grid max-w-xl gap-6">
+      <PageHeader title={user.displayName} />
       <p className="text-sm text-zinc-400">{user.email}</p>
 
       <label className="grid gap-1 text-sm">
@@ -56,6 +62,9 @@ export default function ProfilePage() {
           ))}
         </select>
       </label>
+      {driver && (
+        <DriverTile d={driver} season={THIS_YEAR} team={f1Team(THIS_YEAR, driver.teamId, shortTeam(driver.teamName ?? ''), driver.colour)} headshot={driver.headshot} to={`/drivers/${THIS_YEAR}/${driver.driverId}`} />
+      )}
 
       <label className="grid gap-1 text-sm">
         Favourite team
@@ -73,6 +82,7 @@ export default function ProfilePage() {
           ))}
         </select>
       </label>
+      {team && <TeamTile t={team} drivers={team.drivers} season={THIS_YEAR} to={`/teams/${THIS_YEAR}/${team.teamId}`} />}
 
       <p role="status" aria-live="polite" className="min-h-5 text-sm">
         {update.isPending ? 'Saving…' : update.isError ? <span className="text-red-400">{update.error.message}</span> : update.isSuccess ? 'Saved.' : ''}

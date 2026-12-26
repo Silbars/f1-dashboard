@@ -1,9 +1,10 @@
 import type { Driver, H2HRound, H2HStats, HeadToHead, RaceResult, ResultEntry } from '@f1/shared';
+import { resultCode } from './resultsOverview.ts';
 
 const entryOf = (r: RaceResult, driverId: string) => r.entries.find((e) => e.driverId === driverId);
-const classified = (e: ResultEntry) => /^\d+$/.test(e.positionText);
+const classified = (e: ResultEntry) => /^\d+$/.test(resultCode(e));
 // W = withdrawn, F = failed to qualify: the driver never started, so there is nothing to compare or count.
-const started = (e: ResultEntry | undefined): e is ResultEntry => !!e && e.positionText !== 'W' && e.positionText !== 'F';
+const started = (e: ResultEntry | undefined): e is ResultEntry => !!e && !['W', 'F'].includes(resultCode(e));
 
 /** Season head-to-head between drivers a and b, from the season's race, sprint and qualifying results. */
 export function headToHead(season: number, a: Driver, b: Driver, races: RaceResult[], sprints: RaceResult[], qualifying: RaceResult[]): HeadToHead {
@@ -34,7 +35,7 @@ export function headToHead(season: number, a: Driver, b: Driver, races: RaceResu
     const gap = gapIn(r);
     if (gap !== null && gap > 0) sa.raceAhead++;
     if (gap !== null && gap < 0) sb.raceAhead++;
-    rounds.push({ round: r.round, raceName: r.raceName, a: ea?.positionText ?? null, b: eb?.positionText ?? null, gap });
+    rounds.push({ round: r.round, raceName: r.raceName, a: ea ? resultCode(ea) : null, b: eb ? resultCode(eb) : null, gap });
   }
   for (const r of sprints) {
     sa.points += entryOf(r, a.driverId)?.points ?? 0;

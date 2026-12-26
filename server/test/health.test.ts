@@ -17,6 +17,6 @@ describe('Content-Security-Policy', () => {
     expect(csp).toContain("worker-src 'self' blob:");
     expect(csp).toContain("child-src 'self' blob:");
     const imgSrc = csp.split(';').map((directive) => directive.trim()).find((directive) => directive.startsWith('img-src '))?.split(' ').slice(1) ?? [];
-    expect(imgSrc).toEqual(["'self'", 'data:', 'blob:', 'https://media.formula1.com']);
+    expect(imgSrc).toEqual(["'self'", 'data:', 'blob:', 'https://media.formula1.com', 'https://www.formula1.com']);
   });
 });

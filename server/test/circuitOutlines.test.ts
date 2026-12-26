@@ -53,6 +53,19 @@ describe('thin', () => {
 });
 
 describe('withOutlines', () => {
+  it('skips a race whose position feed froze and uses the one before', async () => {
+    const older = { session_key: 9000, date_start: '2024-03-16T05:00:00.000Z', date_end: '2024-03-16T07:00:00.000Z' };
+    openf1Serves({ sessions: [older, finishedRace], laps: [cleanLap] });
+    const serve = vi.mocked(openf1).getMockImplementation()!;
+    const frozen = rows.map((r, i) => ({ ...r, x: Math.floor(i / 15) * 100 + 1, y: 1 }));
+    vi.mocked(openf1).mockImplementation((async (path: string) =>
+      path.startsWith('location?') ? (path.includes('session_key=9001') ? frozen : rows) : serve(path)) as never);
+
+    await withOutlines([race(1, 'hungaroring')]);
+    await vi.waitFor(async () => expect(await CircuitOutlineModel.countDocuments({ circuitId: 'hungaroring' })).toBe(1));
+    expect((await CircuitOutlineModel.findOne({ circuitId: 'hungaroring' }).lean())?.outline[0]).toEqual([5, 5]);
+  });
+
   it('attaches the outline once the background fetch has stored it', async () => {
     openf1Serves({ sessions: [finishedRace], laps: [cleanLap], locations: rows });
 

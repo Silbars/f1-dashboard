@@ -64,6 +64,11 @@ describe('headToHead', () => {
     ]);
   });
 
+  it('goes by the status when the data gives a car that never started a finishing number', () => {
+    const w = headToHead(2025, a, b, [result(1, 'race', [entry('alice', '4'), { ...entry('bob', '20'), status: 'Did not start' }])], [], []);
+    expect([w.a.raceAhead, w.b.dnfs, w.rounds[0]!.b]).toEqual([0, 0, 'W']);
+  });
+
   it('ignores a round where a driver never started: no gap, no DNF', () => {
     const w = headToHead(2026, a, b, [result(2, 'race', [entry('alice', 'W'), entry('bob', 'W')]), result(3, 'race', [entry('alice', '4'), entry('bob', 'W')])], [], []);
     expect(w.rounds.map((r) => r.gap)).toEqual([null, null]);

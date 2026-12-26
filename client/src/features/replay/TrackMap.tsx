@@ -145,7 +145,12 @@ export function TrackMap({ meta, buffer, state, selected, track, hideRetired }: 
       raf = requestAnimationFrame(frame);
     };
 
-    const ro = new ResizeObserver(layout);
+    // Resizing wipes the canvas after this frame was drawn, so draw it again or the map blinks as the sidebar moves.
+    const ro = new ResizeObserver(() => {
+      layout();
+      cancelAnimationFrame(raf);
+      frame(performance.now());
+    });
     ro.observe(canvas);
     layout();
     raf = requestAnimationFrame(frame);

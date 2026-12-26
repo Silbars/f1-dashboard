@@ -1,12 +1,17 @@
-import type { ReplayEvent } from '@f1/shared';
+import type { DriverCard, ReplayEvent } from '@f1/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { DriverImage, Surface, tint } from '../components/F1Card';
+import { ActivePill } from '../components/motion/ActivePill';
 import { StrategyTimeline } from '../features/replay/StrategyTimeline';
 import { TrackMap } from '../features/replay/TrackMap';
 import { useReplay } from '../features/replay/useReplay';
 import { ErrorState, Loading, PageHeader } from '../components/States';
 import { formatDateTime } from '../lib/format';
+import { f1Team, teamIdNamed } from '../lib/f1Media';
+import { useApi } from '../lib/useApi';
 import { clockAt, formatClock, SPEEDS } from '../lib/replay';
 import { tyreOf } from '../features/replay/tyres';
 
@@ -35,7 +40,8 @@ function Tyre({ compound, showName = false }: { compound: string | null; showNam
       role={showName ? undefined : 'img'}
       aria-label={showName ? undefined : name}
       aria-hidden={showName || undefined}
-      className="grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold"
+      key={compound} // a tyre change pops the new chip in
+      className="motion-safe:animate-pop grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold"
       style={{ background: tyre.hex, color: tyre.ink }}
     >
       {tyre.letter}
@@ -56,7 +62,7 @@ function Move({ places }: { places: number }) {
   const up = places > 0;
   const Icon = up ? ArrowUp : ArrowDown;
   return (
-    <span className={`ml-1 inline-flex items-center text-xs ${up ? 'text-green-400' : 'text-red-400'}`}>
+    <span className={`motion-safe:animate-pop ml-1 inline-flex items-center text-xs ${up ? 'text-green-400' : 'text-red-400'}`}>
       <Icon size={12} strokeWidth={2.25} aria-hidden />
       <span className="sr-only">{up ? `gained ${places}` : `lost ${-places}`}</span>
     </span>
@@ -124,6 +130,11 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
 
   const latest = events[0];
   const selectedDriver = meta?.drivers.find((d) => d.n === selected) ?? null;
+  // The replay knows drivers by number and code; the season's list adds the name and team their photo is filed under.
+  const season = meta ? new Date(meta.session.startsAt).getUTCFullYear() : 0;
+  const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`, meta !== null);
+  const card = selectedDriver && cards.data?.data.find((c) => c.code === selectedDriver.code);
+  const teamId = (selectedDriver && teamIdNamed(selectedDriver.teamName)) ?? card?.teamId ?? null; // the team of the day
   const selectedRow = board?.rows.find((row) => row.n === selected) ?? null;
   const retiredCount = track?.retired.length ?? 0;
   const totalLaps = meta?.session.totalLaps ?? 0;
@@ -131,7 +142,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
 
   return (
     <section>
-      <Link to="/replay" className="text-sm text-zinc-400 hover:text-white">
+      <Link to="/replay" className="mb-3 inline-block text-sm text-zinc-400 hover:text-white">
         ← All replays
       </Link>
       {meta ? (
@@ -148,8 +159,10 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
       {meta && (
         <>
           <div className="mb-4 grid gap-3 sm:flex sm:flex-wrap sm:items-center">
-            <p className={`rounded border px-3 py-2 text-sm sm:max-w-xl ${latest ? toneOf(latest) : 'border-zinc-800'}`} role="status">
-              {latest ? latest.message : 'No race-control messages yet.'}
+            <p className={`rounded border px-3 py-2 text-sm transition-colors duration-500 sm:max-w-xl ${latest ? toneOf(latest) : 'border-zinc-800'}`} role="status">
+              <span key={latest?.t} className="block motion-safe:animate-rise">
+                {latest ? latest.message : 'No race-control messages yet.'}
+              </span>
             </p>
             <div className="flex min-w-56 flex-1 items-center gap-3">
               <p className="font-mono text-sm tabular-nums whitespace-nowrap">
@@ -207,7 +220,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
                     <th className="pr-3">Tyre</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody data-reorder>
                   {!board && (
                     <tr>
                       <td colSpan={5} className="py-2 text-zinc-400">
@@ -219,8 +232,11 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
                     const d = meta.drivers.find((x) => x.n === row.n);
                     const isSelected = selected === row.n;
                     return (
-                      <tr
+                      <motion.tr
                         key={row.n}
+                        layout="position"
+                        layoutDependency={board}
+                        transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
                         aria-selected={isSelected}
                         onClick={() => setSelected(isSelected ? null : row.n)}
                         className={`cursor-pointer border-t border-zinc-800 ${isSelected ? 'bg-accent/15' : 'hover:bg-zinc-900'}`}
@@ -240,7 +256,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
                         <td className="pr-3">
                           <Tyre compound={row.compound} />
                         </td>
-                      </tr>
+                      </motion.tr>
                     );
                   })}
                 </tbody>
@@ -249,13 +265,19 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <section aria-labelledby="focus-heading" className="card" style={{ borderTopColor: selectedDriver?.colour }}>
+            <section aria-labelledby="focus-heading" className={selectedDriver ? 'relative isolate min-h-56 overflow-hidden rounded-lg p-4 text-white' : 'card'} style={selectedDriver ? tint(f1Team(season, teamId, selectedDriver.teamName, selectedDriver.colour)) : undefined}>
+              {selectedDriver && (
+                <>
+                  <Surface />
+                  <DriverImage season={season} driver={card} teamId={teamId} code={selectedDriver.code} className="absolute right-4 bottom-0 -z-10 h-[80%] w-40 max-sm:opacity-40" />
+                </>
+              )}
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 id="focus-heading" className="font-semibold">
+                <h2 id="focus-heading" className={selectedDriver ? 'font-f1 text-xl font-medium' : 'font-semibold'}>
                   {selectedDriver ? selectedDriver.name : 'Driver focus'}
                 </h2>
                 {selectedDriver && (
-                  <button type="button" onClick={() => setSelected(null)} className="text-sm text-zinc-400 hover:text-white">
+                  <button type="button" onClick={() => setSelected(null)} className="rounded bg-black/50 px-2 py-1 text-sm hover:bg-black/70">
                     Stop following
                   </button>
                 )}
@@ -264,8 +286,8 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
               {selectedDriver && !selectedRow && <p className="text-sm text-zinc-400">Waiting for timing data…</p>}
               {selectedDriver && selectedRow && (
                 <>
-                  <p className="mb-4 text-sm text-zinc-400">{selectedDriver.teamName}</p>
-                  <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <p className="mb-4 font-f1-text text-sm font-semibold">{selectedDriver.teamName}</p>
+                  <dl key={selected} className="stagger grid w-fit grid-cols-2 gap-x-8 gap-y-4 [&_dt]:text-zinc-200">
                     <div>
                       <dt className="text-xs text-zinc-400">Position</dt>
                       <dd className="font-mono text-2xl font-black">P{selectedRow.position}</dd>
@@ -298,7 +320,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
               ) : (
                 <ol className="max-h-72 space-y-2 overflow-y-auto pr-1">
                   {events.map((e, i) => (
-                    <li key={`${e.t}-${i}`} className={`rounded border-l-2 px-3 py-2 ${toneOf(e)}`}>
+                    <li key={`${e.t}-${i}`} className={`${i === 0 ? 'motion-safe:animate-rise' : ''} rounded border-l-2 px-3 py-2 ${toneOf(e)}`}>
                       <p className="font-mono text-xs text-zinc-400 tabular-nums">{formatClock(e.t)}</p>
                       <p className="text-sm">{e.message}</p>
                     </li>
@@ -330,9 +352,10 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
                   type="button"
                   aria-pressed={state?.speed === x}
                   onClick={() => r.setSpeed(x)}
-                  className={`rounded px-2 py-1 font-mono text-sm ${state?.speed === x ? 'bg-accent text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
+                  className={`relative rounded px-2 py-1 font-mono text-sm ${state?.speed === x ? 'text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
                 >
-                  {x}×
+                  {state?.speed === x && <ActivePill id="replay-speed" className="inset-0 bg-accent" />}
+                  <span className="relative">{x}×</span>
                 </button>
               ))}
             </div>

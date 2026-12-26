@@ -177,7 +177,7 @@ export function toStandings(pages: MRData[], kind: StandingsKind): Standings | n
   const entries: StandingEntry[] =
     kind === 'driver'
       ? (list.DriverStandings ?? []).map((s) => {
-          const team = s.Constructors.at(-1); // a driver who switched teams lists all of them; the last is current
+          const team = s.Constructors.at(-1); // a driver of two teams lists both, in no useful order; the client prefers the driver card's team
           return {
             position: int(s.position),
             points: Number(s.points),

@@ -1,9 +1,13 @@
-import type { OverviewDriver, OverviewPerson, OverviewRound, SeasonOverview } from '@f1/shared';
+import type { DriverCard, OverviewDriver, OverviewPerson, OverviewRound, SeasonOverview } from '@f1/shared';
+import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { Avatar } from '../components/F1Card';
+import { CountUp } from '../components/motion/CountUp';
+import { Flag } from '../components/Flag';
 import { SeasonSelect } from '../components/SeasonSelect';
+import { Segmented } from '../components/Segmented';
 import { PageHeader, QueryState } from '../components/States';
-import { flagSrc } from '../lib/flags';
 import { useApi } from '../lib/useApi';
 import { useSeason } from '../lib/useSeason';
 
@@ -36,52 +40,21 @@ function bandClass(positionText: string): string {
   return LEGEND[5]![1];
 }
 
-function Flag({ country, className = 'h-3.5 w-[22px]' }: { country: string; className?: string }) {
-  const src = flagSrc(country);
-  if (!src) return null;
-  return (
-    <img
-      src={src}
-      alt=""
-      className={`${className} shrink-0 rounded-[3px] object-cover`}
-      onError={(e) => {
-        e.currentTarget.hidden = true;
-      }}
-    />
-  );
+function Face({ p, season, className }: { p: OverviewPerson; season: number; className: string }) {
+  const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
+  return <Avatar season={season} driver={cards.data?.data.find((c) => c.driverId === p.driverId)} code={p.code} colour={p.colour} className={className} />;
 }
 
 function Person({ p, season, strong }: { p: OverviewPerson | null; season: number; strong?: boolean }) {
   if (!p) return <span className="text-zinc-600">-</span>;
   return (
     <Link to={`/drivers/${season}/${p.driverId}`} className="inline-flex items-center gap-2 hover:underline" title={p.name}>
-      <span className="h-4 w-1 shrink-0 rounded-full bg-zinc-600" style={p.colour ? { background: p.colour } : undefined} />
+      <Face p={p} season={season} className="size-6" />
       <span className={strong ? 'font-semibold' : undefined}>
         <span className="hidden lg:inline">{p.name}</span>
         <span className="lg:hidden">{p.code ?? p.name}</span>
       </span>
     </Link>
-  );
-}
-
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="flex items-center gap-2 text-sm">
-      <span className="text-zinc-400">{label}</span>
-      <div className="flex rounded bg-zinc-900 p-0.5 ring-1 ring-zinc-800">
-        {options.map(([v, text]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={v === value}
-            onClick={() => onChange(v)}
-            className={`rounded px-3 py-1 font-medium transition-colors ${v === value ? 'bg-accent text-accent-ink' : 'text-zinc-300 hover:text-white'}`}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -193,17 +166,27 @@ function Matrix({ data, season }: { data: SeasonOverview; season: number }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody data-reorder>
             {rows.map(({ d, total }, i) => (
-              <tr key={d.driverId} className="group">
+              <motion.tr
+                key={d.driverId}
+                className="group"
+                layout="position"
+                layoutDependency={session}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ opacity: { delay: i * 0.03 }, layout: { duration: 0.6, ease: [0.32, 0.72, 0, 1] } }}
+              >
                 <td className="sticky left-0 z-10 bg-[var(--surface)] py-1 pl-3 pr-2 font-semibold text-zinc-400 group-hover:bg-zinc-900">{i + 1}</td>
                 <td className="sticky left-10 z-10 whitespace-nowrap bg-[var(--surface)] py-1 pr-4 group-hover:bg-zinc-900">
                   <Link to={`/drivers/${season}/${d.driverId}`} className="inline-flex items-center gap-2 font-medium hover:underline">
-                    <span className="h-4 w-1 shrink-0 rounded-full bg-zinc-600" style={d.colour ? { background: d.colour } : undefined} />
+                    <Face p={d} season={season} className="size-7" />
                     {d.name}
                   </Link>
                 </td>
-                <td className="py-1 pr-3 text-right text-base font-black">{total}</td>
+                <td className="py-1 pr-3 text-right text-base font-black">
+                  <CountUp value={total} />
+                </td>
                 {columns.map((r) => {
                   const { main, points } = resultIn(d, r.round, session);
                   if (!main) {
@@ -218,7 +201,7 @@ function Matrix({ data, season }: { data: SeasonOverview; season: number }) {
                     </td>
                   );
                 })}
-              </tr>
+              </motion.tr>
             ))}
           </tbody>
         </table>
