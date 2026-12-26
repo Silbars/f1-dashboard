@@ -1,9 +1,10 @@
-import type { Race, SeasonOverview } from '@f1/shared';
+import type { DriverCard, OverviewPerson, Race, SeasonOverview } from '@f1/shared';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { CircuitThumb } from '../components/CircuitThumb';
+import { ACCENT, Avatar, NEUTRAL, Surface, tint } from '../components/F1Card';
 import { Flag } from '../components/Flag';
 import { Reveal } from '../components/motion/Reveal';
 import { SeasonSelect } from '../components/SeasonSelect';
@@ -45,6 +46,13 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function RaceDetails({ race, status, season }: { race: Race; status: Status; season: number }) {
   const overview = useApi<SeasonOverview>(`/seasons/${season}/overview`);
+  const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
+  const person = (p: OverviewPerson) => (
+    <span className="flex items-center gap-2">
+      <Avatar season={season} driver={cards.data?.data.find((c) => c.driverId === p.driverId)} code={p.code} colour={p.colour} />
+      {p.name}
+    </span>
+  );
   const result = overview.data?.data.rounds.find((r) => r.round === race.round);
   const begun = race.sessions[0] !== undefined && Date.parse(race.sessions[0].startsAt) < Date.now();
   return (
@@ -63,8 +71,8 @@ function RaceDetails({ race, status, season }: { race: Race; status: Status; sea
           <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-zinc-900 p-3">
             <Fact label="Weekend">{dayRange(race)}</Fact>
             <Fact label="Location">{race.circuit.locality}</Fact>
-            {result?.winner && <Fact label="Winner">{result.winner.name}</Fact>}
-            {result?.poleman && <Fact label="Pole">{result.poleman.name}</Fact>}
+            {result?.winner && <Fact label="Winner">{person(result.winner)}</Fact>}
+            {result?.poleman && <Fact label="Pole">{person(result.poleman)}</Fact>}
           </dl>
           {begun && (
             <Link
@@ -166,25 +174,25 @@ function Calendar({ races, season }: { races: Race[]; season: number }) {
                   type="button"
                   aria-pressed={i === at}
                   onClick={() => setPicked(r.round)}
-                  className={`group flex h-32 w-80 flex-col justify-between rounded-xl p-4 text-left ring-inset transition duration-300 ${
-                    i === at ? 'bg-zinc-900 ring-2 ring-accent' : 'bg-zinc-950 ring-1 ring-white/10 hover:bg-zinc-900 hover:ring-white/30 xl:bg-zinc-950/85 xl:backdrop-blur'
-                  }`}
+                  className="group relative isolate flex h-32 w-80 flex-col justify-between overflow-hidden rounded-lg p-4 text-left text-white"
+                  style={tint(i === at ? ACCENT : NEUTRAL)}
                 >
+                  <Surface />
                   <Tags race={r} status={status} />
                   <span className="flex w-full items-end justify-between gap-3">
                     <span className="min-w-0">
-                      <span className="flex items-center gap-2 text-xl leading-tight font-black tracking-tight">
+                      <span className="flex items-center gap-2 font-f1 text-lg leading-tight font-medium group-hover:underline">
                         <Flag country={r.circuit.country} className="h-4 w-[26px]" />
                         <span className="truncate">{r.circuit.country}</span>
                       </span>
-                      <span className="mt-1 block truncate text-sm text-zinc-400">{r.circuit.locality}</span>
-                      <span className="block text-sm text-zinc-400 tabular-nums">{dayRange(r)}</span>
+                      <span className="mt-1 block truncate font-f1-text text-sm text-zinc-200">{r.circuit.locality}</span>
+                      <span className="block font-f1-text text-sm text-zinc-200">{dayRange(r)}</span>
                     </span>
                     {r.circuit.outline && (
                       <CircuitThumb
                         outline={r.circuit.outline}
                         next={status === 'Next'}
-                        className={`h-16 w-24 shrink-0 [&_circle]:[r:10px] [&_path]:stroke-5 ${status === 'Next' ? 'text-accent' : status === 'Completed' ? 'text-zinc-500' : 'text-zinc-200'}`}
+                        className={`h-16 w-24 shrink-0 [&_circle]:[r:10px] [&_path]:stroke-5 ${status === 'Completed' && i !== at ? 'text-zinc-400' : 'text-white'}`}
                       />
                     )}
                   </span>

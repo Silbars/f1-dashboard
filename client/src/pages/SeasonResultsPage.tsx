@@ -1,7 +1,8 @@
-import type { OverviewDriver, OverviewPerson, OverviewRound, SeasonOverview } from '@f1/shared';
+import type { DriverCard, OverviewDriver, OverviewPerson, OverviewRound, SeasonOverview } from '@f1/shared';
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { Avatar } from '../components/F1Card';
 import { CountUp } from '../components/motion/CountUp';
 import { ActivePill } from '../components/motion/ActivePill';
 import { Flag } from '../components/Flag';
@@ -39,11 +40,16 @@ function bandClass(positionText: string): string {
   return LEGEND[5]![1];
 }
 
+function Face({ p, season, className }: { p: OverviewPerson; season: number; className: string }) {
+  const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
+  return <Avatar season={season} driver={cards.data?.data.find((c) => c.driverId === p.driverId)} code={p.code} colour={p.colour} className={className} />;
+}
+
 function Person({ p, season, strong }: { p: OverviewPerson | null; season: number; strong?: boolean }) {
   if (!p) return <span className="text-zinc-600">-</span>;
   return (
     <Link to={`/drivers/${season}/${p.driverId}`} className="inline-flex items-center gap-2 hover:underline" title={p.name}>
-      <span className="h-4 w-1 shrink-0 rounded-full bg-zinc-600" style={p.colour ? { background: p.colour } : undefined} />
+      <Face p={p} season={season} className="size-6" />
       <span className={strong ? 'font-semibold' : undefined}>
         <span className="hidden lg:inline">{p.name}</span>
         <span className="lg:hidden">{p.code ?? p.name}</span>
@@ -196,7 +202,7 @@ function Matrix({ data, season }: { data: SeasonOverview; season: number }) {
                 <td className="sticky left-0 z-10 bg-[var(--surface)] py-1 pl-3 pr-2 font-semibold text-zinc-400 group-hover:bg-zinc-900">{i + 1}</td>
                 <td className="sticky left-10 z-10 whitespace-nowrap bg-[var(--surface)] py-1 pr-4 group-hover:bg-zinc-900">
                   <Link to={`/drivers/${season}/${d.driverId}`} className="inline-flex items-center gap-2 font-medium hover:underline">
-                    <span className="h-4 w-1 shrink-0 rounded-full bg-zinc-600" style={d.colour ? { background: d.colour } : undefined} />
+                    <Face p={d} season={season} className="size-7" />
                     {d.name}
                   </Link>
                 </td>

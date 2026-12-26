@@ -1,14 +1,17 @@
-import type { ReplayEvent } from '@f1/shared';
+import type { DriverCard, ReplayEvent } from '@f1/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { DriverImage, Surface, tint } from '../components/F1Card';
 import { ActivePill } from '../components/motion/ActivePill';
 import { StrategyTimeline } from '../features/replay/StrategyTimeline';
 import { TrackMap } from '../features/replay/TrackMap';
 import { useReplay } from '../features/replay/useReplay';
 import { ErrorState, Loading, PageHeader } from '../components/States';
 import { formatDateTime } from '../lib/format';
+import { f1Team, teamIdNamed } from '../lib/f1Media';
+import { useApi } from '../lib/useApi';
 import { clockAt, formatClock, SPEEDS } from '../lib/replay';
 import { tyreOf } from '../features/replay/tyres';
 
@@ -127,6 +130,11 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
 
   const latest = events[0];
   const selectedDriver = meta?.drivers.find((d) => d.n === selected) ?? null;
+  // The replay knows drivers by number and code; the season's list adds the name and team their photo is filed under.
+  const season = meta ? new Date(meta.session.startsAt).getUTCFullYear() : 0;
+  const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`, meta !== null);
+  const card = selectedDriver && cards.data?.data.find((c) => c.code === selectedDriver.code);
+  const teamId = (selectedDriver && teamIdNamed(selectedDriver.teamName)) ?? card?.teamId ?? null; // the team of the day
   const selectedRow = board?.rows.find((row) => row.n === selected) ?? null;
   const retiredCount = track?.retired.length ?? 0;
   const totalLaps = meta?.session.totalLaps ?? 0;
@@ -257,13 +265,19 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <section aria-labelledby="focus-heading" className="card" style={{ borderTopColor: selectedDriver?.colour }}>
+            <section aria-labelledby="focus-heading" className={selectedDriver ? 'relative isolate min-h-56 overflow-hidden rounded-lg p-4 text-white' : 'card'} style={selectedDriver ? tint(f1Team(season, teamId, selectedDriver.teamName, selectedDriver.colour)) : undefined}>
+              {selectedDriver && (
+                <>
+                  <Surface />
+                  <DriverImage season={season} driver={card} teamId={teamId} code={selectedDriver.code} className="absolute right-4 bottom-0 -z-10 h-[80%] w-40 max-sm:opacity-40" />
+                </>
+              )}
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 id="focus-heading" className="font-semibold">
+                <h2 id="focus-heading" className={selectedDriver ? 'font-f1 text-xl font-medium' : 'font-semibold'}>
                   {selectedDriver ? selectedDriver.name : 'Driver focus'}
                 </h2>
                 {selectedDriver && (
-                  <button type="button" onClick={() => setSelected(null)} className="text-sm text-zinc-400 hover:text-white">
+                  <button type="button" onClick={() => setSelected(null)} className="rounded bg-black/50 px-2 py-1 text-sm hover:bg-black/70">
                     Stop following
                   </button>
                 )}
@@ -272,8 +286,8 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
               {selectedDriver && !selectedRow && <p className="text-sm text-zinc-400">Waiting for timing data…</p>}
               {selectedDriver && selectedRow && (
                 <>
-                  <p className="mb-4 text-sm text-zinc-400">{selectedDriver.teamName}</p>
-                  <dl key={selected} className="stagger grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <p className="mb-4 font-f1-text text-sm font-semibold">{selectedDriver.teamName}</p>
+                  <dl key={selected} className="stagger grid w-fit grid-cols-2 gap-x-8 gap-y-4 [&_dt]:text-zinc-200">
                     <div>
                       <dt className="text-xs text-zinc-400">Position</dt>
                       <dd className="font-mono text-2xl font-black">P{selectedRow.position}</dd>

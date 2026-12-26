@@ -1,4 +1,4 @@
-import type { OverviewDriver, OverviewRound, SeasonOverview, StandingEntry } from '@f1/shared';
+import type { DriverCard, OverviewDriver, OverviewRound, SeasonOverview, StandingEntry } from '@f1/shared';
 import { describe, expect, it } from 'vitest';
 import { buildProgress } from '../src/lib/progress';
 import { officialRows, rowsAfter } from '../src/lib/standings';
@@ -84,6 +84,11 @@ describe('standings rows', () => {
   it('shows no movement when the official order differs from the rebuilt one, or without an overview', () => {
     expect(officialRows([entry('a', 1, 43), entry('b', 2, 35)], p, []).map((r) => r.change)).toEqual([null, null]);
     expect(officialRows([entry('a', 1, 43)], undefined, [])[0]!.change).toBeNull();
+  });
+
+  it('names the team on the driver card, not the one the standings happen to list last', () => {
+    const card = { driverId: 'a', familyName: 'A', teamName: 'RB F1 Team' } as DriverCard;
+    expect(officialRows([{ ...entry('a', 1, 43), teamName: 'Red Bull' }], undefined, [card])[0]!.detail).toMatch(/^RB\b/);
   });
 
   it('rebuilds the table after an earlier round', () => {

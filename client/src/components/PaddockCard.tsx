@@ -1,9 +1,5 @@
 import { useState } from 'react';
 
-/** The team colour washed into the dark surface, so every card reads as its team without a flat fill. */
-export const cardBackground = (colour: string | null) =>
-  `linear-gradient(155deg, color-mix(in oklab, ${colour ?? '#52525b'} 55%, #0b0b0d) 0%, #121214 78%)`;
-
 /** Near-black or white text for a full team colour: the cut-off is where both reach a contrast of 4.5 (WCAG AA). */
 export const inkOn = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -28,7 +24,3 @@ export function Headshot({ src, code, className }: { src: string | null; code: s
   }
   return <img src={src} alt="" loading="lazy" className={`${className} object-contain object-bottom`} onError={() => setFailed(true)} />;
 }
-
-/** Outer frame shared by driver and team cards; matches the schedule cards. */
-export const cardFrame =
-  'group block h-full rounded-xl bg-white/[0.03] p-1 ring-1 ring-white/10 transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:ring-accent motion-safe:hover:-translate-y-1';

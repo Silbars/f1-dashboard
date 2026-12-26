@@ -140,7 +140,7 @@ export interface Team {
   colour: string | null; // '#RRGGBB', from server/src/services/teamColours.ts
 }
 
-/** A driver as the drivers page lists them: current team from the season's results, photo from OpenF1. */
+/** A driver as the drivers page lists them: the team they raced for most that season, photo from OpenF1. */
 export interface DriverCard extends Driver {
   headshot: string | null;
   teamId: string | null; // null before the driver has raced
@@ -157,7 +157,7 @@ export interface TeamCardDriver {
 }
 
 export interface TeamCard extends Team {
-  drivers: TeamCardDriver[]; // current line-up, most points first
+  drivers: TeamCardDriver[]; // most points first
 }
 
 export interface DriverSeasonRow {
@@ -174,7 +174,7 @@ export interface DriverSeasonRow {
 export interface DriverDetail {
   season: number;
   driver: Driver;
-  teams: Team[];
+  teams: Team[]; // the one raced for most first
   results: DriverSeasonRow[];
   totalPoints: number; // race + sprint points
 }

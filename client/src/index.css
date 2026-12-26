@@ -17,10 +17,27 @@
   initial-value: #22d3ee;
 }
 
+/* Formula 1's own typeface, for the driver and team cards; loaded from formula1.com, not kept in this repo. */
+@font-face {
+  font-family: "Formula1";
+  src: url("https://www.formula1.com/s/fonts/formula1/Formula1-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Formula1";
+  src: url("https://www.formula1.com/s/fonts/formula1/Formula1-Bold.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
 /* Livery colours are set at runtime on <html> (see lib/livery.ts); these are the F1 red defaults. */
 @theme {
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;  --color-accent: var(--accent);
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-f1: "Formula1", "Archivo", ui-sans-serif, sans-serif;
+  --font-f1-text: "Titillium Web", ui-sans-serif, sans-serif;
+  --color-accent: var(--accent);
   --color-accent-hi: var(--accent-hi);
   --color-accent-text: var(--accent-text);
   --color-accent-2: var(--accent-2);

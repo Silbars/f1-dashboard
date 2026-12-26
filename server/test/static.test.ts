@@ -18,6 +18,11 @@ describe('serving the built client', () => {
     expect(res.text).toBe('console.log(1)');
   });
 
+  it('lets pages load images from formula1.com', async () => {
+    const res = await request(app).get('/drivers');
+    expect(res.headers['content-security-policy']).toMatch(/img-src [^;]*https:\/\/media\.formula1\.com https:\/\/www\.formula1\.com/);
+  });
+
   it('404s missing assets instead of serving index.html', async () => {
     expect((await request(app).get('/assets/missing.js')).status).toBe(404);
   });

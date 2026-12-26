@@ -10,7 +10,8 @@ export class HttpError extends Error {
 }
 
 export async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  // Jolpica answers 403 to Node's default user agent.
+  const res = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'generic-client/1.0' }, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) {
     const retryAfter = Number(res.headers.get('retry-after'));
     throw new HttpError(res.status, retryAfter > 0 ? retryAfter * 1000 : null, `${res.status} from ${url}`);

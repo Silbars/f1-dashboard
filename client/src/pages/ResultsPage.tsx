@@ -1,5 +1,6 @@
-import type { RaceResult, ResultType } from '@f1/shared';
+import type { DriverCard, RaceResult, ResultType } from '@f1/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { Avatar } from '../components/F1Card';
 import { ActivePill } from '../components/motion/ActivePill';
 import { PageHeader, QueryState } from '../components/States';
 import { useApi } from '../lib/useApi';
@@ -15,6 +16,8 @@ export default function ResultsPage() {
   const [params, setParams] = useSearchParams();
   const type = (TYPES.find(([t]) => t === params.get('type'))?.[0] ?? 'race') as ResultType;
   const q = useApi<RaceResult>(`/seasons/${season}/races/${round}/results?type=${type}`);
+
+  const cards = useApi<DriverCard[]>(`/seasons/${season}/drivers`);
 
   return (
     <section>
@@ -74,7 +77,8 @@ export default function ResultsPage() {
                       <tr key={e.driverId} className="border-t border-zinc-800">
                         <td className="py-2 pr-3 font-semibold">{e.positionText}</td>
                         <td className="pr-3">
-                          <Link to={`/drivers/${season}/${e.driverId}`} className="hover:underline">
+                          <Link to={`/drivers/${season}/${e.driverId}`} className="inline-flex items-center gap-2.5 py-1 hover:underline">
+                            <Avatar season={Number(season)} driver={cards.data?.data.find((c) => c.driverId === e.driverId)} teamId={e.teamId} code={e.driverCode} colour={null} />
                             {e.driverName}
                           </Link>
                         </td>

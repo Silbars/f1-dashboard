@@ -3,12 +3,14 @@ import { motion } from 'motion/react';
 import { type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
 import { CircuitThumb } from '../components/CircuitThumb';
-import { ColourCard, type Face } from '../components/ColourCard';
+import { ColourCard, type Subject } from '../components/ColourCard';
 import { Countdown } from '../components/Countdown';
+import { ACCENT, NEUTRAL, Surface, tint } from '../components/F1Card';
 import { Flag } from '../components/Flag';
 import { CountUp } from '../components/motion/CountUp';
 import { StandingsTable } from '../components/StandingsTable';
 import { PageHeader, QueryState } from '../components/States';
+import { f1Team } from '../lib/f1Media';
 import { dayRange, formatDateTime, SESSION_LABEL } from '../lib/format';
 import { buildProgress, seasonDecided } from '../lib/progress';
 import { officialRows, type StandingRow } from '../lib/standings';
@@ -16,21 +18,21 @@ import { useApi } from '../lib/useApi';
 import { useMe } from '../lib/useMe';
 import { THIS_YEAR } from '../lib/useSeason';
 
-const tile = 'min-h-36 rounded-xl p-5 xl:col-span-2';
-const plain = `${tile} card flex flex-col`;
-const lift = 'group transition duration-300 hover:border-accent motion-safe:hover:-translate-y-0.5';
+const tile = 'relative isolate flex min-h-48 flex-col overflow-hidden rounded-lg p-4 font-f1-text text-white xl:col-span-2';
+const big = 'font-f1 text-xl leading-7 font-medium';
 
 function Label({ children }: { children: ReactNode }) {
-  return <h2 className="text-sm font-medium text-zinc-300">{children}</h2>;
+  return <h2 className="text-sm leading-5">{children}</h2>;
 }
 
 function NextSession({ next }: { next: NonNullable<HomeData['nextSession']> }) {
   return (
     <Link
       to="/schedule"
-      className={`${tile} flex flex-col justify-between gap-3 text-accent-ink transition duration-300 motion-safe:hover:-translate-y-0.5`}
-      style={{ background: 'linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 82%, #0b0b0d))' }}
+      className={`${tile} justify-between gap-3`}
+      style={tint(ACCENT)}
     >
+      <Surface />
       <h2 className="flex items-center gap-2 text-sm font-medium">
         <span className="shrink-0 rounded border border-current px-1.5 text-xs leading-5">{SESSION_LABEL[next.session.type]}</span>
         <span className="truncate">{next.raceName}</span>
@@ -46,10 +48,11 @@ function NextTrack({ race, season }: { race: Race; season: number }) {
   const schedule = useApi<Race[]>(`/seasons/${season}/schedule`);
   const outline = schedule.data?.data.find((r) => r.round === race.round)?.circuit.outline;
   return (
-    <Link to="/schedule" className={`${plain} ${lift} relative`}>
+    <Link to="/schedule" className={`group ${tile}`} style={tint(NEUTRAL)}>
+      <Surface />
       <Label>Next race, round {race.round}</Label>
-      <p className="mt-auto text-2xl leading-tight font-black tracking-tight">{race.circuit.country}</p>
-      <p className="flex items-center gap-2 text-sm text-zinc-400">
+      <p className={`mt-1 group-hover:underline ${big}`}>{race.circuit.country}</p>
+      <p className="flex items-center gap-2 text-sm text-zinc-300">
         <Flag country={race.circuit.country} />
         {dayRange(race)}
       </p>
@@ -65,15 +68,16 @@ function NextTrack({ race, season }: { race: Race; season: number }) {
 /** One bar per round, in the winning team's colour once it has been run. */
 function SeasonProgress({ h, overview }: { h: HomeData; overview: SeasonOverview | undefined }) {
   return (
-    <Link to="/results" className={`${plain} ${lift}`}>
+    <Link to="/results" className={`group ${tile}`} style={tint(NEUTRAL)}>
+      <Surface />
       <Label>Season progress</Label>
-      <p className="mt-auto text-2xl leading-tight font-black tracking-tight tabular-nums">
+      <p className={`mt-1 group-hover:underline ${big}`}>
         <CountUp value={h.progressPct} />%
       </p>
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-zinc-300">
         {h.completedRounds} of {h.totalRounds} rounds run
       </p>
-      <div className="stagger mt-3 flex h-4 gap-0.5" role="progressbar" aria-valuenow={h.progressPct} aria-valuemin={0} aria-valuemax={100} aria-label="Season progress">
+      <div className="stagger mt-auto flex h-6 gap-0.5" role="progressbar" aria-valuenow={h.progressPct} aria-valuemin={0} aria-valuemax={100} aria-label="Season progress">
         {Array.from({ length: h.totalRounds }, (_, i) => {
           const winner = overview?.rounds[i]?.winner;
           return (
@@ -94,9 +98,10 @@ function LatestWinner({ o, season, cards }: { o: SeasonOverview; season: number;
   const last = o.rounds.findLast((r) => r.winner);
   if (!last?.winner)
     return (
-      <div className={plain}>
+      <div className={tile} style={tint(NEUTRAL)}>
+        <Surface />
         <Label>Latest winner</Label>
-        <p className="mt-auto text-zinc-400">No races have been run in {season} yet.</p>
+        <p className="mt-1 text-zinc-300">No races have been run in {season} yet.</p>
       </div>
     );
   const card = cards.find((c) => c.driverId === last.winner!.driverId);
@@ -111,14 +116,17 @@ function LatestWinner({ o, season, cards }: { o: SeasonOverview; season: number;
           {last.raceName}
         </span>
       }
-      colour={last.winner.colour}
-      faces={[{ src: card?.headshot ?? null, code: last.winner.code }]}
+      season={season}
+      team={f1Team(season, card?.teamId ?? null, last.winner.name, last.winner.colour)}
+      subject={{ driver: card ?? null, code: last.winner.code }}
       to={`/results/${season}/${last.round}`}
     />
   );
 }
 
-function Favourite({ kind, row, chosen, faces, season }: { kind: StandingsKind; row: StandingRow | undefined; chosen: boolean; faces: Face[]; season: number }) {
+const teamOf = (kind: StandingsKind, r: StandingRow, season: number) => f1Team(season, kind === 'driver' ? (r.driver?.teamId ?? null) : r.id, r.name, r.colour);
+
+function Favourite({ kind, row, chosen, subject, season }: { kind: StandingsKind; row: StandingRow | undefined; chosen: boolean; subject: Subject; season: number }) {
   const what = kind === 'driver' ? 'driver' : 'team';
   const change = (
     <Link to="/profile" className="text-zinc-200 underline underline-offset-2 hover:text-white">
@@ -127,9 +135,10 @@ function Favourite({ kind, row, chosen, faces, season }: { kind: StandingsKind; 
   );
   if (!row)
     return (
-      <div className={plain}>
+      <div className={tile} style={tint(NEUTRAL)}>
+        <Surface />
         <Label>Your {what}</Label>
-        <p className="mt-auto text-zinc-400">{chosen ? 'Not in the standings yet' : 'Not chosen yet'}</p>
+        <p className="mt-1 text-zinc-300">{chosen ? 'Not in the standings yet' : 'Not chosen yet'}</p>
         <p className="mt-1 text-xs">{change}</p>
       </div>
     );
@@ -139,8 +148,9 @@ function Favourite({ kind, row, chosen, faces, season }: { kind: StandingsKind; 
       label={`Your ${what}`}
       name={row.name}
       note={`P${row.position ?? '-'}, ${row.points} points`}
-      colour={row.colour}
-      faces={faces}
+      season={season}
+      team={teamOf(kind, row, season)}
+      subject={subject}
       to={`/${what}s/${season}/${row.id}`}
       action={change}
     />
@@ -168,9 +178,8 @@ function Dashboard({ h }: { h: HomeData }) {
     // cards is a new array while loading; the query data is what changes.
   }, [h, o, drivers.data]);
 
-  const driverFace = (r: StandingRow): Face[] => [{ src: r.photo, code: r.code }];
-  const teamFaces = (id: string | undefined): Face[] =>
-    teams.data?.data.find((t) => t.teamId === id)?.drivers.slice(0, 2).map((d) => ({ src: d.headshot, code: d.code })) ?? [];
+  const asDriver = (r: StandingRow | undefined): Subject => ({ driver: r?.driver ?? null, code: r?.code ?? null });
+  const asTeam = (id: string | undefined): Subject => ({ drivers: teams.data?.data.find((t) => t.teamId === id)?.drivers ?? [] });
   const decided = o !== undefined && seasonDecided(o);
   const [first] = rows.driver;
   const [firstTeam] = rows.constructor;
@@ -185,8 +194,9 @@ function Dashboard({ h }: { h: HomeData }) {
           label={decided ? `${season} drivers’ champion` : 'Drivers’ championship leader'}
           name={first.name}
           note={<><CountUp value={first.points} /> points</>}
-          colour={first.colour}
-          faces={driverFace(first)}
+          season={season}
+          team={teamOf('driver', first, season)}
+          subject={asDriver(first)}
           to={`/drivers/${season}/${first.id}`}
         />
       )}
@@ -196,37 +206,41 @@ function Dashboard({ h }: { h: HomeData }) {
           label={decided ? `${season} constructors’ champion` : 'Constructors’ championship leader'}
           name={firstTeam.name}
           note={<><CountUp value={firstTeam.points} /> points</>}
-          colour={firstTeam.colour}
-          faces={teamFaces(firstTeam.id)}
+          season={season}
+          team={teamOf('constructor', firstTeam, season)}
+          subject={asTeam(firstTeam.id)}
           to={`/teams/${season}/${firstTeam.id}`}
         />
       )}
       {h.totalRounds > 0 ? (
         <SeasonProgress h={h} overview={o} />
       ) : (
-        <div className={plain}>
+        <div className={tile} style={tint(NEUTRAL)}>
+        <Surface />
           <Label>Season progress</Label>
-          <p className="mt-auto text-zinc-400">The {season} calendar is not out yet.</p>
+          <p className="mt-1 text-zinc-300">The {season} calendar is not out yet.</p>
         </div>
       )}
 
       {o ? (
         <LatestWinner o={o} season={season} cards={cards} />
       ) : (
-        <div className={`${plain} ${overview.isPending ? 'animate-pulse' : ''}`}>
+        <div className={`${tile} ${overview.isPending ? 'animate-pulse' : ''}`} style={tint(NEUTRAL)}>
+          <Surface />
           <Label>Latest winner</Label>
-          {overview.isError && <p className="mt-auto text-zinc-400">Race results are not available right now.</p>}
+          {overview.isError && <p className="mt-1 text-zinc-300">Race results are not available right now.</p>}
         </div>
       )}
       {h.favourites ? (
         <>
-          <Favourite kind="driver" row={rows.favDriver} chosen={Boolean(me.data?.favouriteDriverId)} faces={rows.favDriver ? driverFace(rows.favDriver) : []} season={season} />
-          <Favourite kind="constructor" row={rows.favTeam} chosen={Boolean(me.data?.favouriteTeamId)} faces={teamFaces(rows.favTeam?.id)} season={season} />
+          <Favourite kind="driver" row={rows.favDriver} chosen={Boolean(me.data?.favouriteDriverId)} subject={asDriver(rows.favDriver)} season={season} />
+          <Favourite kind="constructor" row={rows.favTeam} chosen={Boolean(me.data?.favouriteTeamId)} subject={asTeam(rows.favTeam?.id)} season={season} />
         </>
       ) : (
-        <div className={`${plain} lg:col-span-2 xl:col-span-4`}>
+        <div className={`${tile} lg:col-span-2 xl:col-span-4!`} style={tint(NEUTRAL)}>
+          <Surface />
           <Label>Your driver and team</Label>
-          <p className="mt-auto text-zinc-300">
+          <p className="mt-1 text-zinc-300">
             <Link to="/login" className="text-accent-text hover:underline">
               Log in
             </Link>{' '}

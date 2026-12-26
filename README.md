@@ -27,7 +27,7 @@ The server sits between the browser and the two APIs. It queues and caches every
 - **Schedule**: a large map with a pin per circuit, a details panel for the chosen race (flag, circuit, dates, every session in your local time zone, winner and pole) and a sideways row of race cards with a "Sprint" tag, a Completed / Next / Upcoming status and the circuit layout. Choosing a race flies the map to its circuit. A season selector goes back to 1950. Each round links to its results.
 - **Results** (`/results`): a season overview with a Grand Prix table (winner, pole and sprint winner per round) and a driver matrix of points or positions by round, switchable between combined, Grand Prix and sprint. Each round also has its own page with race, sprint and qualifying results, switchable with tabs.
 - **Standings**: drivers' and constructors' championship tables for any season, linking to each driver's or team's page.
-- **Drivers and Teams**: compact photo cards in the team colours for each season (driver headshots from OpenF1; a driver without a photo shows their code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
+- **Drivers and Teams**: cards laid out like the ones on formula1.com, with its driver photos, number lettering, cars and team logos from 2024 on (earlier seasons use OpenF1 headshots, or the driver's code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
 - **Head-to-Head** (`/head-to-head`): every pair of team-mates with their photos, and bars in the team colours showing how often each was ahead of the other in qualifying and in races. Pick a pair, or any two drivers of a season, to compare points (race and sprint), wins, podiums, non-finishes, how often each finished ahead in the race and in qualifying, and a race-by-race table of who was ahead and by how many places. It starts with the top two of the championship.
 - **Race replay** (`/replay`): the Race, and the Sprint on sprint weekends, of the 3 most recent Grand Prix weekends. Every car moves around a track map drawn from real GPS data, next to a live leaderboard (position, gap, interval, tyre) and a race-control banner (flags, safety car). Play, pause, seek and 1×–16× speed; Space plays and pauses, ← and → jump 10 seconds; clicking a driver in the leaderboard rings their car on the map.
 - **Accounts**: register, log in and log out; pick a favourite driver and team on the profile page; delete the account. Every page except Home redirects to the login page when you are logged out.
@@ -223,7 +223,9 @@ Read and validated at startup in `server/src/config.ts`; the server refuses to s
 - **[OpenF1](https://openf1.org)**: car positions, laps, gaps, tyre stints, race-control messages and team colours for the race replay, plus driver headshots and circuit outlines for the cards and the schedule, on its free tier. Used non-commercially.
 - **[flagcdn.com](https://flagcdn.com)**: the country flags on the Schedule, saved as small PNGs in `client/public/flags`.
 
-The app uses no F1 or team logos.
+- **[formula1.com](https://www.formula1.com)**: driver photos, number lettering, car images, team logos and the Formula1 typeface used across the app, loaded from its servers (`client/src/lib/f1Media.ts`). The card background patterns (`client/public/f1`) and round flags (`client/public/flags/round`) are saved copies.
+
+These images, logos and the typeface belong to Formula 1 and the teams; using them needs their permission.
 
 ---
 

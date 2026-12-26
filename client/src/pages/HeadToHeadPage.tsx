@@ -2,10 +2,12 @@ import type { Driver, DriverCard, H2HStats, HeadToHead, OverviewDriver, SeasonOv
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CountPanel } from '../components/CountPanel';
+import { DriverImage, Surface, tint } from '../components/F1Card';
 import { CountUp } from '../components/motion/CountUp';
-import { cardBackground, Headshot, inkOn, shortTeam } from '../components/PaddockCard';
+import { inkOn, shortTeam } from '../components/PaddockCard';
 import { SeasonSelect } from '../components/SeasonSelect';
 import { PageHeader, QueryState } from '../components/States';
+import { f1Team } from '../lib/f1Media';
 import { type MatchUp, matchUps } from '../lib/seasonStats';
 import { useApi } from '../lib/useApi';
 import { useSeason } from '../lib/useSeason';
@@ -59,7 +61,7 @@ export default function HeadToHeadPage() {
             <p className="text-zinc-400">Not enough drivers listed for {season} yet.</p>
           ) : (
             <div className="grid gap-4">
-              {pairs.length > 0 && <MatchUpRow pairs={pairs} cards={list} a={a} b={b} onPick={pick} />}
+              {pairs.length > 0 && <MatchUpRow season={season} pairs={pairs} cards={list} a={a} b={b} onPick={pick} />}
               <div className="grid items-start gap-4 xl:grid-cols-[26rem_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
                 <section className="card min-w-0">
                   <h2 className="text-lg font-bold tracking-tight">Compare two drivers</h2>
@@ -112,7 +114,7 @@ export default function HeadToHeadPage() {
 const cardOf = (cards: DriverCard[], id: string) => cards.find((c) => c.driverId === id);
 const surname = (cards: DriverCard[], d: OverviewDriver) => cardOf(cards, d.driverId)?.familyName ?? d.name;
 
-function MatchUpRow({ pairs, cards, a, b, onPick }: { pairs: MatchUp[]; cards: DriverCard[]; a: string | null; b: string | null; onPick: (a: string, b: string) => void }) {
+function MatchUpRow({ season, pairs, cards, a, b, onPick }: { season: number; pairs: MatchUp[]; cards: DriverCard[]; a: string | null; b: string | null; onPick: (a: string, b: string) => void }) {
   return (
     <section className="min-w-0">
       <h2 className="text-lg font-bold tracking-tight">Team-mates</h2>
@@ -126,26 +128,29 @@ function MatchUpRow({ pairs, cards, a, b, onPick }: { pairs: MatchUp[]; cards: D
                 type="button"
                 aria-pressed={current}
                 onClick={() => onPick(p.a.driverId, p.b.driverId)}
-                className={`group relative isolate flex h-36 w-64 flex-col overflow-hidden rounded-xl p-3 text-left ring-inset transition duration-300 ${current ? 'ring-2 ring-accent' : 'ring-1 ring-white/10 hover:ring-white/40'}`}
-                style={{ background: cardBackground(p.team.colour) }}
+                className={`group relative isolate flex h-44 w-72 flex-col overflow-hidden rounded-lg p-3 text-left text-white transition duration-300 ${current ? 'ring-2 ring-accent' : 'ring-1 ring-white/10 hover:ring-white/40'}`}
+                style={tint(f1Team(season, p.team.teamId, p.team.name, p.team.colour))}
               >
-                <span className="flex justify-between gap-3 text-sm leading-tight font-bold">
+                <Surface />
+                <span className="flex justify-between gap-3 font-f1 text-sm leading-tight font-medium">
                   <span className="truncate">{surname(cards, p.a)}</span>
                   <span className="sr-only">against</span>
                   <span className="truncate">{surname(cards, p.b)}</span>
                 </span>
-                <span className="mt-0.5 text-xs text-zinc-300">{shortTeam(p.team.name)}</span>
+                <span className="mt-0.5 font-f1-text text-xs font-semibold">{f1Team(season, p.team.teamId, shortTeam(p.team.name), null).name}</span>
                 <span aria-hidden className="absolute inset-x-1 bottom-0 -z-10 flex items-end justify-between">
                   {[p.a, p.b].map((d, i) => (
-                    <Headshot
+                    <DriverImage
                       key={d.driverId}
-                      src={cardOf(cards, d.driverId)?.headshot ?? null}
+                      season={season}
+                      driver={cardOf(cards, d.driverId)}
+                      teamId={p.team.teamId}
                       code={d.code}
-                      className={`h-22 w-24 origin-bottom transition-transform duration-500 ease-glide ${i ? 'motion-safe:group-hover:-translate-x-1.5' : 'motion-safe:group-hover:translate-x-1.5'}`}
+                      className={`h-28 w-24 origin-bottom transition-transform duration-500 ease-glide ${i ? 'motion-safe:group-hover:-translate-x-1.5' : 'motion-safe:group-hover:translate-x-1.5'}`}
                     />
                   ))}
                 </span>
-                <span aria-hidden className="absolute inset-x-0 bottom-8 text-center text-lg font-black text-white/70">
+                <span aria-hidden className="absolute inset-x-0 bottom-8 text-center font-f1 text-lg font-medium">
                   VS
                 </span>
               </button>
@@ -202,12 +207,12 @@ function Scores({ title, session, pairs, cards }: { title: string; session: 'rac
 function Summary({ h, season, cards }: { h: HeadToHead; season: number; cards: DriverCard[] }) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-0.5">
+      <div className="grid grid-cols-2 gap-2">
         {[h.a, h.b].map(({ driver: d, points }) => {
           const card = cardOf(cards, d.driverId);
           return (
-            <CountPanel key={d.driverId} label="Points" count={points} to={`/drivers/${season}/${d.driverId}`} name={d.familyName} colour={card?.colour ?? null}>
-              <Headshot src={card?.headshot ?? null} code={d.code} className="size-full" />
+            <CountPanel key={d.driverId} label="Points" count={points} to={`/drivers/${season}/${d.driverId}`} name={d.familyName} team={f1Team(season, card?.teamId ?? null, d.familyName, card?.colour ?? null)}>
+              <DriverImage season={season} driver={card} code={d.code} className="size-full" />
             </CountPanel>
           );
         })}

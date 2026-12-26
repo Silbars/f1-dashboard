@@ -3,10 +3,9 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
 import { pts, type StandingRow } from '../lib/standings';
+import { f1Team } from '../lib/f1Media';
+import { Avatar, TeamBadge } from './F1Card';
 import { CountUp } from './motion/CountUp';
-import { cardBackground, Headshot } from './PaddockCard';
-
-const FALLBACK = '#52525b';
 
 function Change({ places }: { places: number | null }) {
   if (!places) return <span className="text-zinc-600">-</span>;
@@ -68,12 +67,13 @@ export function StandingsTable({ caption, kind, season, rows, order, hover, onHo
                 onBlur={() => onHover?.(null)}
                 className="group flex min-h-9 items-center gap-3"
               >
-                {r.photo || r.code ? (
-                  <span className="relative size-9 shrink-0 overflow-hidden rounded-lg" style={{ background: cardBackground(r.colour ?? FALLBACK) }}>
-                    <Headshot src={r.photo} code={r.code} className="absolute inset-0 size-full [&]:place-items-center [&]:pb-0 [&]:text-[10px]" />
-                  </span>
+                {kind === 'driver' ? (
+                  <Avatar season={season} driver={r.driver} code={r.code} colour={r.colour} className="size-9" />
                 ) : (
-                  <span aria-hidden className="h-6 w-1 shrink-0 rounded-full" style={{ background: r.colour ?? FALLBACK }} />
+                  <>
+                    <span aria-hidden className="h-6 w-1 shrink-0 rounded-full" style={{ background: r.colour ?? '#52525b' }} />
+                    <TeamBadge season={season} team={f1Team(season, r.id, r.name, r.colour)} className="size-9 p-1.5" />
+                  </>
                 )}
                 <span className="min-w-0">
                   <span className="block truncate font-semibold group-hover:underline">{r.name}</span>

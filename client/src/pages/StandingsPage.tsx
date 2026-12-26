@@ -1,11 +1,12 @@
 import type { DriverCard, SeasonOverview, Standings, TeamCard } from '@f1/shared';
 import { useMemo, useState } from 'react';
-import { ColourCard, type Face } from '../components/ColourCard';
+import { ColourCard, type Subject } from '../components/ColourCard';
 import { CountUp } from '../components/motion/CountUp';
 import { ProgressChart } from '../components/ProgressChart';
 import { SeasonSelect } from '../components/SeasonSelect';
 import { StandingsTable } from '../components/StandingsTable';
 import { PageHeader, QueryState } from '../components/States';
+import { f1Team } from '../lib/f1Media';
 import { buildProgress, type Progress, seasonDecided } from '../lib/progress';
 import { officialRows, pts, rowsAfter } from '../lib/standings';
 import { useApi } from '../lib/useApi';
@@ -38,10 +39,8 @@ function Championship({ s, season }: { s: Standings; season: number }) {
   }, [s, progress, drivers.data, at, last]);
 
   const leader = official[0]!;
-  const faces: Face[] =
-    kind === 'driver'
-      ? [{ src: leader.photo, code: leader.code }]
-      : (teams.data?.data.find((t) => t.teamId === leader.id)?.drivers.slice(0, 2).map((d) => ({ src: d.headshot, code: d.code })) ?? []);
+  const subject: Subject =
+    kind === 'driver' ? { driver: leader.driver, code: leader.code } : { drivers: teams.data?.data.find((t) => t.teamId === leader.id)?.drivers ?? [] };
   const shown = progress?.rounds[at];
 
   return (
@@ -52,8 +51,9 @@ function Championship({ s, season }: { s: Standings; season: number }) {
           label={o && seasonDecided(o) ? `${season} ${title} champion` : 'Championship leader'}
           name={leader.name}
           note={<><CountUp value={leader.points} /> points</>}
-          colour={leader.colour}
-          faces={faces}
+          season={season}
+          team={f1Team(season, kind === 'driver' ? (leader.driver?.teamId ?? null) : leader.id, leader.name, leader.colour)}
+          subject={subject}
           to={`/${kind === 'driver' ? 'drivers' : 'teams'}/${season}/${leader.id}`}
         />
         <section className="card overflow-hidden p-0">

@@ -2,7 +2,7 @@ import type { DriverDetail, ResultType, Standings, TeamDetail } from '@f1/shared
 import type { Request, Response } from 'express';
 import { AppError } from '../errors.ts';
 import { withOutlines } from '../services/circuitOutlines.ts';
-import { buildDriverCards, buildTeamCards } from '../services/cards.ts';
+import { buildDriverCards, buildTeamCards, mainTeams } from '../services/cards.ts';
 import { f1data } from '../services/f1data.ts';
 import { headshots } from '../services/headshots.ts';
 import { buildOverview } from '../services/resultsOverview.ts';
@@ -72,10 +72,11 @@ export async function driver(_req: Request, res: Response) {
   );
   const sprintPoints = sprints.data.flatMap((r) => r.entries).filter((e) => e.driverId === driverId).reduce((sum, e) => sum + e.points, 0);
   const teamIds = new Set(rows.map((r) => r.teamId));
+  const main = mainTeams(races.data).get(driverId)?.teamId;
   const detail: DriverDetail = {
     season: year,
     driver: d,
-    teams: teams.data.filter((t) => teamIds.has(t.teamId)),
+    teams: teams.data.filter((t) => teamIds.has(t.teamId)).sort((a, b) => Number(b.teamId === main) - Number(a.teamId === main)),
     results: rows,
     totalPoints: rows.reduce((sum, r) => sum + r.points, 0) + sprintPoints,
   };
