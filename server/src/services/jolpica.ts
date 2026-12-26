@@ -4,12 +4,13 @@ import { createQueue, fetchJson } from './queue.ts';
 
 const BASE = 'https://api.jolpi.ca/ergast/f1';
 const PAGE = 100;
+const USER_AGENT = 'Silbars-F1-Dashboard/1.0 (+https://github.com/Silbars/f1-dashboard)';
 // Jolpica limits (docs/rate_limits.md): 4 requests/second burst, 500 requests/hour.
 const queue = createQueue({ perSecond: 4, perWindow: 500, windowMs: 3_600_000 });
 
 function page(path: string, offset: number): Promise<MRData> {
   const url = `${BASE}/${path}.json?limit=${PAGE}&offset=${offset}`;
-  return queue.run(url, async () => (await fetchJson<{ MRData: MRData }>(url)).MRData);
+  return queue.run(url, async () => (await fetchJson<{ MRData: MRData }>(url, { 'user-agent': USER_AGENT })).MRData);
 }
 
 async function allPages(path: string): Promise<MRData[]> {
