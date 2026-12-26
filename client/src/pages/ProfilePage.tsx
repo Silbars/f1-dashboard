@@ -1,7 +1,7 @@
 import type { Driver, PublicUser, Team } from '@f1/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router';
-import { Loading } from '../components/States';
+import { Loading, PageHeader } from '../components/States';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { useMe } from '../lib/useMe';
@@ -36,8 +36,8 @@ export default function ProfilePage() {
   const selectClass = 'w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2';
 
   return (
-    <section className="mx-auto grid max-w-md gap-6">
-      <h1 className="text-2xl font-bold">{user.displayName}</h1>
+    <section className="stagger mx-auto grid max-w-md gap-6">
+      <PageHeader title={user.displayName} />
       <p className="text-sm text-zinc-400">{user.email}</p>
 
       <label className="grid gap-1 text-sm">

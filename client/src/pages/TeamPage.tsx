@@ -1,5 +1,6 @@
 import type { TeamDetail } from '@f1/shared';
 import { Link, useParams } from 'react-router';
+import { CountUp } from '../components/motion/CountUp';
 import { PageHeader, QueryState } from '../components/States';
 import { useApi } from '../lib/useApi';
 
@@ -8,7 +9,7 @@ export default function TeamPage() {
   const q = useApi<TeamDetail>(`/seasons/${season}/teams/${teamId}`);
   return (
     <section>
-      <Link to={`/teams?season=${season}`} className="text-sm text-zinc-400 hover:text-white">
+      <Link to={`/teams?season=${season}`} className="mb-3 inline-block text-sm text-zinc-400 hover:text-white">
         ← {season} teams
       </Link>
       <QueryState q={q}>
@@ -16,16 +17,16 @@ export default function TeamPage() {
           <>
             <PageHeader title={team.name} />
             <p className="mb-4 text-sm text-zinc-400">
-              {team.nationality} · {totalPoints} points in {season}
+              {team.nationality} · <CountUp value={totalPoints} /> points in {season}
             </p>
             <h2 className="mb-2 font-semibold">Drivers</h2>
             {drivers.length === 0 ? (
               <p className="mb-6 text-zinc-400">No drivers have raced for this team in {season} yet.</p>
             ) : (
-              <ul className="mb-6 flex flex-wrap gap-2">
+              <ul className="stagger mb-6 flex flex-wrap gap-2">
                 {drivers.map((d) => (
                   <li key={d.driverId}>
-                    <Link to={`/drivers/${season}/${d.driverId}`} className="block rounded border border-zinc-800 px-3 py-1 hover:border-accent">
+                    <Link to={`/drivers/${season}/${d.driverId}`} className="block rounded border border-zinc-800 px-3 py-1 transition-colors hover:border-accent">
                       {d.givenName} {d.familyName}
                     </Link>
                   </li>

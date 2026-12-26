@@ -1,4 +1,4 @@
-import type { OverviewDriver, OverviewPerson, OverviewRound, Race, RaceResult, ResultEntry, SeasonOverview, Team } from '@f1/shared';
+import type { OverviewDriver, OverviewPerson, OverviewRound, OverviewTeam, Race, RaceResult, ResultEntry, SeasonOverview, Team } from '@f1/shared';
 
 const FINISHED = /^(Finished|Lapped|\+\d+ Laps?)$/;
 
@@ -40,17 +40,22 @@ export function buildOverview(
     sprintWinner: person(first(sprintBy.get(r.round))),
   }));
 
+  const cell = (e: ResultEntry) => ({ position: e.position, positionText: resultCode(e), points: e.points, teamId: e.teamId });
   const drivers = new Map<string, OverviewDriver>();
+  const raced = new Map<string, OverviewTeam>();
   for (const [kind, list] of [['race', races], ['sprint', sprints]] as const) {
     for (const r of list) {
       for (const e of r.entries) {
         // Later rounds overwrite the team, so a driver who switched shows the current one.
-        const d = drivers.get(e.driverId) ?? { ...person(e)!, teamId: e.teamId, teamName: e.teamName, race: {}, sprint: {} };
+        const d = drivers.get(e.driverId) ?? { ...person(e)!, teamId: e.teamId, teamName: e.teamName, race: {}, sprint: {}, qualifying: {} };
         Object.assign(d, { teamId: e.teamId, teamName: e.teamName, colour: colours.get(e.teamId) ?? null });
-        d[kind][r.round] = { positionText: resultCode(e), points: e.points };
+        d[kind][r.round] = cell(e);
         drivers.set(e.driverId, d);
+        raced.set(e.teamId, { teamId: e.teamId, name: e.teamName, colour: colours.get(e.teamId) ?? null });
       }
     }
   }
-  return { season, rounds, drivers: [...drivers.values()] };
+  // Qualifying alone does not put a driver on the list: they have not raced yet.
+  for (const r of qualifying) for (const e of r.entries) Object.assign(drivers.get(e.driverId)?.qualifying ?? {}, { [r.round]: cell(e) });
+  return { season, rounds, drivers: [...drivers.values()], teams: [...raced.values()] };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { countdownParts } from '../lib/countdown';
+import { Roll } from './motion/Roll';
 
 export function Countdown({ target }: { target: string }) {
   const [now, setNow] = useState(() => Date.now());
@@ -8,7 +9,7 @@ export function Countdown({ target }: { target: string }) {
     return () => clearInterval(t);
   }, []);
   const c = countdownParts(target, now);
-  if (c.done) return <p className="text-lg font-semibold text-accent-text">Session under way</p>;
+  if (c.done) return <p className="text-lg font-semibold">Session under way</p>;
   return (
     // The visible digits tick every second; screen readers get a static summary instead.
     <p className="flex gap-4">
@@ -22,8 +23,12 @@ export function Countdown({ target }: { target: string }) {
         ] as const
       ).map(([n, label]) => (
         <span key={label} aria-hidden="true" className="text-center">
-          <span className="block text-3xl font-black tabular-nums">{String(n).padStart(2, '0')}</span>
-          <span className="text-xs text-zinc-400">{label}</span>
+          <span className="block text-3xl font-black tabular-nums">
+            {[...String(n).padStart(2, '0')].map((digit, i) => (
+              <Roll key={i} text={digit} />
+            ))}
+          </span>
+          <span className="text-xs">{label}</span>
         </span>
       ))}
     </p>

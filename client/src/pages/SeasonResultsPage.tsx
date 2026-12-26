@@ -1,9 +1,12 @@
 import type { OverviewDriver, OverviewPerson, OverviewRound, SeasonOverview } from '@f1/shared';
+import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { CountUp } from '../components/motion/CountUp';
+import { ActivePill } from '../components/motion/ActivePill';
+import { Flag } from '../components/Flag';
 import { SeasonSelect } from '../components/SeasonSelect';
 import { PageHeader, QueryState } from '../components/States';
-import { flagSrc } from '../lib/flags';
 import { useApi } from '../lib/useApi';
 import { useSeason } from '../lib/useSeason';
 
@@ -36,21 +39,6 @@ function bandClass(positionText: string): string {
   return LEGEND[5]![1];
 }
 
-function Flag({ country, className = 'h-3.5 w-[22px]' }: { country: string; className?: string }) {
-  const src = flagSrc(country);
-  if (!src) return null;
-  return (
-    <img
-      src={src}
-      alt=""
-      className={`${className} shrink-0 rounded-[3px] object-cover`}
-      onError={(e) => {
-        e.currentTarget.hidden = true;
-      }}
-    />
-  );
-}
-
 function Person({ p, season, strong }: { p: OverviewPerson | null; season: number; strong?: boolean }) {
   if (!p) return <span className="text-zinc-600">-</span>;
   return (
@@ -75,9 +63,10 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
             type="button"
             aria-pressed={v === value}
             onClick={() => onChange(v)}
-            className={`rounded px-3 py-1 font-medium transition-colors ${v === value ? 'bg-accent text-accent-ink' : 'text-zinc-300 hover:text-white'}`}
+            className={`relative rounded px-3 py-1 font-medium transition-colors ${v === value ? 'text-accent-ink' : 'text-zinc-300 hover:text-white'}`}
           >
-            {text}
+            {v === value && <ActivePill id={label} className="inset-0 bg-accent" />}
+            <span className="relative">{text}</span>
           </button>
         ))}
       </div>
@@ -193,9 +182,17 @@ function Matrix({ data, season }: { data: SeasonOverview; season: number }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody data-reorder>
             {rows.map(({ d, total }, i) => (
-              <tr key={d.driverId} className="group">
+              <motion.tr
+                key={d.driverId}
+                className="group"
+                layout="position"
+                layoutDependency={session}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ opacity: { delay: i * 0.03 }, layout: { duration: 0.6, ease: [0.32, 0.72, 0, 1] } }}
+              >
                 <td className="sticky left-0 z-10 bg-[var(--surface)] py-1 pl-3 pr-2 font-semibold text-zinc-400 group-hover:bg-zinc-900">{i + 1}</td>
                 <td className="sticky left-10 z-10 whitespace-nowrap bg-[var(--surface)] py-1 pr-4 group-hover:bg-zinc-900">
                   <Link to={`/drivers/${season}/${d.driverId}`} className="inline-flex items-center gap-2 font-medium hover:underline">
@@ -203,7 +200,9 @@ function Matrix({ data, season }: { data: SeasonOverview; season: number }) {
                     {d.name}
                   </Link>
                 </td>
-                <td className="py-1 pr-3 text-right text-base font-black">{total}</td>
+                <td className="py-1 pr-3 text-right text-base font-black">
+                  <CountUp value={total} />
+                </td>
                 {columns.map((r) => {
                   const { main, points } = resultIn(d, r.round, session);
                   if (!main) {
@@ -218,7 +217,7 @@ function Matrix({ data, season }: { data: SeasonOverview; season: number }) {
                     </td>
                   );
                 })}
-              </tr>
+              </motion.tr>
             ))}
           </tbody>
         </table>

@@ -1,5 +1,7 @@
 import type { DriverCard } from '@f1/shared';
+import { motion } from 'motion/react';
 import { Link } from 'react-router';
+import { followIn, Reveal } from '../components/motion/Reveal';
 import { cardBackground, cardFrame, Headshot, shortTeam } from '../components/PaddockCard';
 import { SeasonSelect } from '../components/SeasonSelect';
 import { PageHeader, QueryState } from '../components/States';
@@ -22,30 +24,30 @@ export default function DriversPage() {
           const shown = raced.length ? raced : drivers;
           return (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {shown.map((d) => (
-                <li key={d.driverId}>
+              {shown.map((d, i) => (
+                <Reveal key={d.driverId} index={i}>
                   <Link to={`/drivers/${season}/${d.driverId}`} className={cardFrame}>
-                    <div className="relative h-80 overflow-hidden rounded-lg" style={{ background: cardBackground(d.colour) }}>
+                    <div className="relative h-44 overflow-hidden rounded-lg" style={{ background: cardBackground(d.colour) }}>
                       {d.number !== null && (
-                        <span aria-hidden className="absolute right-3 top-16 text-[9rem] font-black leading-none text-white/10 tabular-nums">
+                        <span aria-hidden className="absolute right-28 -bottom-3 text-8xl leading-none font-black text-white/10 tabular-nums transition-transform duration-500 ease-glide motion-safe:group-hover:-translate-x-3">
                           {d.number}
                         </span>
                       )}
-                      <Headshot
-                        src={d.headshot}
-                        code={d.code}
-                        className="absolute bottom-0 left-1/2 h-[58%] w-[70%] origin-bottom -translate-x-1/2 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] motion-safe:group-hover:scale-105"
-                      />
-                      <div className="relative p-5">
-                        {d.teamId && d.teamName && (
-                          <p className="text-sm font-medium text-zinc-200">{shortTeam(d.teamName)}</p>
-                        )}
-                        <p className="mt-4 text-sm text-zinc-300">{d.givenName}</p>
-                        <h2 className="break-words text-4xl font-black leading-none tracking-tight">{d.familyName}</h2>
+                      <motion.div variants={followIn} className="absolute right-1 bottom-0 h-[88%] w-40">
+                        <Headshot
+                          src={d.headshot}
+                          code={d.code}
+                          className="size-full origin-bottom transition-transform duration-500 ease-glide motion-safe:group-hover:scale-105"
+                        />
+                      </motion.div>
+                      <div className="relative flex h-full max-w-[62%] flex-col p-4">
+                        <p className="text-sm text-zinc-300">{d.givenName}</p>
+                        <h2 className="text-2xl leading-tight font-black tracking-tight break-words 2xl:text-3xl">{d.familyName}</h2>
+                        {d.teamId && d.teamName && <p className="mt-auto text-sm font-medium text-zinc-200">{shortTeam(d.teamName)}</p>}
                       </div>
                     </div>
                   </Link>
-                </li>
+                </Reveal>
               ))}
             </ul>
           );

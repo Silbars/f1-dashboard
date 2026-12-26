@@ -24,11 +24,11 @@ The server sits between the browser and the two APIs. It queues and caches every
 ## Features
 
 - **Home**: a live countdown to the next session, season progress (rounds completed out of the total), the top 10 of the drivers' and constructors' standings, and, when logged in, your favourite driver and team with their current position and points.
-- **Schedule**: a grid of race cards with the country flag, the date range, the race start in your local time zone, a "Sprint" tag, a Completed / Next / Upcoming status and a thumbnail of the circuit layout. A season selector goes back to 1950. Each round links to its results.
+- **Schedule**: a large map with a pin per circuit, a details panel for the chosen race (flag, circuit, dates, every session in your local time zone, winner and pole) and a sideways row of race cards with a "Sprint" tag, a Completed / Next / Upcoming status and the circuit layout. Choosing a race flies the map to its circuit. A season selector goes back to 1950. Each round links to its results.
 - **Results** (`/results`): a season overview with a Grand Prix table (winner, pole and sprint winner per round) and a driver matrix of points or positions by round, switchable between combined, Grand Prix and sprint. Each round also has its own page with race, sprint and qualifying results, switchable with tabs.
 - **Standings**: drivers' and constructors' championship tables for any season, linking to each driver's or team's page.
-- **Drivers and Teams**: photo cards in the team colours for each season (driver headshots from OpenF1; a driver without a photo shows their code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
-- **Head-to-Head** (`/head-to-head`): pick a season and two drivers to compare points (race and sprint), wins, podiums, non-finishes, how often each finished ahead in the race and in qualifying, and a race-by-race table of who was ahead and by how many places. It starts with the top two of the championship.
+- **Drivers and Teams**: compact photo cards in the team colours for each season (driver headshots from OpenF1; a driver without a photo shows their code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
+- **Head-to-Head** (`/head-to-head`): every pair of team-mates with their photos, and bars in the team colours showing how often each was ahead of the other in qualifying and in races. Pick a pair, or any two drivers of a season, to compare points (race and sprint), wins, podiums, non-finishes, how often each finished ahead in the race and in qualifying, and a race-by-race table of who was ahead and by how many places. It starts with the top two of the championship.
 - **Race replay** (`/replay`): the Race, and the Sprint on sprint weekends, of the 3 most recent Grand Prix weekends. Every car moves around a track map drawn from real GPS data, next to a live leaderboard (position, gap, interval, tyre) and a race-control banner (flags, safety car). Play, pause, seek and 1×–16× speed; Space plays and pauses, ← and → jump 10 seconds; clicking a driver in the leaderboard rings their car on the map.
 - **Accounts**: register, log in and log out; pick a favourite driver and team on the profile page; delete the account. Every page except Home redirects to the login page when you are logged out.
 - **Resilience**: if the upstream data source fails, the app serves the last saved copy and shows a "Showing saved data" notice instead of an error.
@@ -95,7 +95,7 @@ Every client payload is validated with Zod; bad input gets `replay:error` and th
 | GET    | `/api/health`                                             | –        |
 | GET    | `/api/home`                                               | optional |
 | GET    | `/api/seasons/:year/schedule` (rounds, with stored circuit outlines) | – |
-| GET    | `/api/seasons/:year/overview` (winner, pole and points by round) | – |
+| GET    | `/api/seasons/:year/overview` (winner, pole, points and qualifying by round) | – |
 | GET    | `/api/seasons/:year/races/:round/results?type=race\|sprint\|qualifying` | – |
 | GET    | `/api/seasons/:year/standings/drivers\|constructors`      | –        |
 | GET    | `/api/seasons/:year/drivers`, `/drivers/:driverId`        | –        |

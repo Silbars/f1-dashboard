@@ -1,4 +1,5 @@
 import type { ReplayBoard, ReplayMeta } from '@f1/shared';
+import { motion } from 'motion/react';
 import { stintSpan } from '../../lib/replay';
 import { tyreOf, TYRE } from './tyres';
 
@@ -28,7 +29,13 @@ export function StrategyTimeline({ meta, board, selected, onSelect }: Props) {
           const code = driver?.code ?? String(n);
           const isSelected = selected === n;
           return (
-            <li key={n} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3">
+            <motion.li
+              key={n}
+              layout="position"
+              layoutDependency={board}
+              transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
+              className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3"
+            >
               <button
                 type="button"
                 aria-pressed={isSelected}
@@ -49,18 +56,18 @@ export function StrategyTimeline({ meta, board, selected, onSelect }: Props) {
                       role="img"
                       aria-label={`${code}: ${name}, laps ${lapStart} to ${lapEnd}`}
                       title={`${name}, laps ${lapStart} to ${lapEnd}`}
-                      className="absolute inset-y-0.5 grid place-items-center overflow-hidden rounded-sm text-[10px] font-bold"
-                      style={{ left: `${left}%`, width: `${width}%`, background: tyre.hex, color: tyre.ink }}
+                      className="absolute inset-y-0.5 grid origin-left motion-safe:animate-bar-grow place-items-center overflow-hidden rounded-sm text-[10px] font-bold"
+                      style={{ left: `${left}%`, width: `${width}%`, background: tyre.hex, color: tyre.ink, animationDelay: `${left * 8}ms` }}
                     >
                       <span aria-hidden>{width > 4 ? `${tyre.letter} ${lapEnd - lapStart + 1}` : tyre.letter}</span>
                     </div>
                   );
                 })}
                 {playhead !== null && (
-                  <div aria-hidden className="absolute inset-y-0 w-0.5 bg-white/80" style={{ left: `${playhead}%` }} />
+                  <div aria-hidden className="absolute inset-y-0 w-0.5 bg-white/80 transition-[left] duration-500 motion-reduce:transition-none" style={{ left: `${playhead}%` }} />
                 )}
               </div>
-            </li>
+            </motion.li>
           );
         })}
       </ol>

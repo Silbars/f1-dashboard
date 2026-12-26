@@ -1,5 +1,6 @@
 import type { RaceResult, ResultType } from '@f1/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { ActivePill } from '../components/motion/ActivePill';
 import { PageHeader, QueryState } from '../components/States';
 import { useApi } from '../lib/useApi';
 
@@ -17,7 +18,7 @@ export default function ResultsPage() {
 
   return (
     <section>
-      <Link to={`/results?season=${season}`} className="text-sm text-zinc-400 hover:text-white">
+      <Link to={`/results?season=${season}`} className="mb-3 inline-block text-sm text-zinc-400 hover:text-white">
         ← {season} results
       </Link>
       <div role="group" aria-label="Session" className="mb-4 flex gap-2">
@@ -27,9 +28,10 @@ export default function ResultsPage() {
             type="button"
             aria-pressed={t === type}
             onClick={() => setParams({ type: t }, { replace: true })}
-            className={`rounded px-3 py-1 text-sm ${t === type ? 'bg-accent text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
+            className={`relative rounded px-3 py-1 text-sm ${t === type ? 'text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
           >
-            {label}
+            {t === type && <ActivePill id="result-type" className="inset-0 bg-accent" />}
+            <span className="relative">{label}</span>
           </button>
         ))}
       </div>
@@ -66,7 +68,8 @@ export default function ResultsPage() {
                       )}
                     </tr>
                   </thead>
-                  <tbody>
+                  {/* The key replays the rows' entrance for each session; drivers appear in all three. */}
+                  <tbody key={type}>
                     {r.entries.map((e) => (
                       <tr key={e.driverId} className="border-t border-zinc-800">
                         <td className="py-2 pr-3 font-semibold">{e.positionText}</td>

@@ -2,6 +2,7 @@ import type { PublicUser } from '@f1/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { PageHeader } from '../components/States';
 import { api } from '../lib/api';
 import { inputClass } from './LoginPage';
 
@@ -24,8 +25,8 @@ export default function RegisterPage() {
   };
   return (
     <section className="mx-auto max-w-sm">
-      <h1 className="mb-6 text-2xl font-bold">Create an account</h1>
-      <form onSubmit={submit} className="grid gap-4">
+      <PageHeader title="Create an account" />
+      <form onSubmit={submit} className="stagger grid gap-4">
         <label className="grid gap-1 text-sm">
           Display name
           <input className={inputClass} required maxLength={40} autoComplete="nickname" value={form.displayName} onChange={set('displayName')} />

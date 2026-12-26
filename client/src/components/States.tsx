@@ -1,13 +1,23 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Component, type ReactNode } from 'react';
+import { Component, createContext, type ReactNode, useContext } from 'react';
+import { createPortal } from 'react-dom';
 import type { ApiResult } from '../lib/api';
 
+/** The bar above every page. Layout provides the element; PageHeader draws into it. */
+export const TopBar = createContext<HTMLElement | null>(null);
+
+/** The page's title, with its filters at the far end of the bar. */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-black tracking-tight">{title}</h1>
+  const bar = useContext(TopBar);
+  if (!bar) return null;
+  return createPortal(
+    <>
+      <h1 key={title} className="text-lg font-black tracking-tight motion-safe:animate-title">
+        {title}
+      </h1>
       {children}
-    </div>
+    </>,
+    bar,
   );
 }
 
