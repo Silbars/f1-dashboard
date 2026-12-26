@@ -1,6 +1,6 @@
 # F1 Dashboard
 
-An unofficial Formula 1 fan dashboard: the season's schedule, results, standings, drivers and teams in one place, a **race replay track map** with every car moving around the circuit, and accounts to follow a favourite driver and team. Home is open to everyone; every other page needs a free account. Built as an end-term project.
+An unofficial Formula 1 fan dashboard: the season's schedule, results, standings, drivers and teams in one place, a **race replay track map** with every car moving around the circuit, and accounts to follow a favourite driver and team. Every page is open to everyone; an account is optional. Built as an end-term project.
 
 - **Live site:** https://f1-dashboard-5yf2.onrender.com
 - **Demo video:** https://drive.google.com/drive/folders/1qo-5K9Kv4PWYXyE9ijZavSUZ6z4_QsRv?usp=sharing
@@ -19,7 +19,7 @@ Following a Formula 1 season means jumping between sites for the calendar, resul
 
 ## Solution
 
-The server sits between the browser and the two APIs. It queues and caches every upstream request in MongoDB (serving the last saved copy when an API is down), and a weekly job stores the newest race weekends as compressed minute-by-minute position data so a replay never waits on OpenF1. The React app then offers the schedule, results, standings, driver and team pages, a Head-to-Head comparison, and the race replay, which streams car positions over Socket.io from a per-viewer playback clock that the server controls. Home is public; the other pages sit behind a login (register with an email and password, which takes seconds), and an account also adds a favourite driver and team.
+The server sits between the browser and the two APIs. It queues and caches every upstream request in MongoDB (serving the last saved copy when an API is down), and a weekly job stores the newest race weekends as compressed minute-by-minute position data so a replay never waits on OpenF1. The React app then offers the schedule, results, standings, driver and team pages, a Head-to-Head comparison, and the race replay, which streams car positions over Socket.io from a per-viewer playback clock that the server controls. Every page is public; an optional account (an email and password) adds a favourite driver and team.
 
 ## Features
 
@@ -30,7 +30,7 @@ The server sits between the browser and the two APIs. It queues and caches every
 - **Drivers and Teams**: cards laid out like the ones on formula1.com, with its driver photos, number lettering, cars and team logos from 2024 on (earlier seasons use OpenF1 headshots, or the driver's code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
 - **Head-to-Head** (`/head-to-head`): every pair of team-mates with their photos, and bars in the team colours showing how often each was ahead of the other in qualifying and in races. Pick a pair, or any two drivers of a season, to compare points (race and sprint), wins, podiums, non-finishes, how often each finished ahead in the race and in qualifying, and a race-by-race table of who was ahead and by how many places. It starts with the top two of the championship.
 - **Race replay** (`/replay`): the Race, and the Sprint on sprint weekends, of the 3 most recent Grand Prix weekends. Every car moves around a track map drawn from real GPS data, next to a live leaderboard (position, gap, interval, tyre) and a race-control banner (flags, safety car). Play, pause, seek and 1×–16× speed; Space plays and pauses, ← and → jump 10 seconds; clicking a driver in the leaderboard rings their car on the map.
-- **Accounts**: register, log in and log out; pick a favourite driver and team on the profile page; delete the account. Every page except Home redirects to the login page when you are logged out.
+- **Accounts**: register, log in and log out; pick a favourite driver and team on the profile page; delete the account. Accounts are optional: only the profile page needs one.
 - **Resilience**: if the upstream data source fails, the app serves the last saved copy and shows a "Showing saved data" notice instead of an error.
 
 ## Tech stack
@@ -110,7 +110,7 @@ Every client payload is validated with Zod; bad input gets `replay:error` and th
 | POST   | `/api/internal/warm` (starts the warm job, answers `202`) | `Authorization: Bearer $WARM_TOKEN` |
 | GET    | `/api/internal/warm` (status of the last warm run)        | `Authorization: Bearer $WARM_TOKEN` |
 
-The login gate is enforced in the client router (`RequireAuth`). The read-only F1 data endpoints above are public by design: they serve open data and hold nothing private. Everything user-specific (`/api/auth/me`, `/api/users/me`) requires the cookie.
+The read-only F1 data endpoints above are public by design: they serve open data and hold nothing private. Everything user-specific (`/api/auth/me`, `/api/users/me`) requires the cookie.
 
 ## Local setup
 
