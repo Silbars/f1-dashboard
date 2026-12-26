@@ -160,7 +160,6 @@ export function Layout({ account }: { account?: ReactNode }) {
   const panelScroll = usePanelScroll();
   const me = useMe();
   const [collapsed, setCollapsed] = useState(readCollapsed);
-  const [toggled, setToggled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [topBar, setTopBar] = useState<HTMLElement | null>(null);
   // A livery the viewer picked wins; otherwise their favourite team's; otherwise F1 red.
@@ -174,7 +173,6 @@ export function Layout({ account }: { account?: ReactNode }) {
     writeStoredLivery(id);
   };
   const toggleCollapsed = () => {
-    setToggled(true);
     setCollapsed((c) => {
       writeCollapsed(!c);
       return !c;
@@ -197,11 +195,6 @@ export function Layout({ account }: { account?: ReactNode }) {
       >
         <GaragePaint collapsed={collapsed} />
         <LoadingBar />
-        {toggled && (
-          <span key={String(collapsed)} aria-hidden className="pointer-events-none absolute inset-y-0 -right-px w-0.5 overflow-hidden max-md:hidden motion-reduce:hidden">
-            <span className="block h-full animate-edge bg-linear-to-b from-transparent via-white to-transparent" />
-          </span>
-        )}
 
         <div className="flex items-center gap-2 px-2 py-2.5">
           <TeamMenu livery={livery} collapsed={collapsed} onChoose={choose} textClass={slide} />

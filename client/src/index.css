@@ -54,7 +54,6 @@
   --color-accent-3: var(--accent-3);
   --color-accent-ink: var(--accent-ink);
   --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
-  --animate-edge: edge 700ms ease-in-out both;
   --animate-bar-grow: bar-grow 900ms cubic-bezier(0.32, 0.72, 0, 1) both;
 
   --animate-chart-reveal: chart-reveal 1100ms cubic-bezier(0.32, 0.72, 0, 1) both;
@@ -102,15 +101,6 @@
   @keyframes drive-in {
     from {
       translate: -18rem 0;
-    }
-  }
-
-  @keyframes edge {
-    from {
-      translate: 0 -100%;
-    }
-    to {
-      translate: 0 100%;
     }
   }
 
