@@ -14,7 +14,7 @@ export default function TeamPage() {
   return (
     <section>
       <Link to={`/teams?season=${season}`} className="mb-3 inline-block text-sm text-zinc-400 hover:text-white">
-        ← {season} teams
+        ← {season} Teams
       </Link>
       <QueryState q={q}>
         {({ team, drivers: crew, results, totalPoints }) => {

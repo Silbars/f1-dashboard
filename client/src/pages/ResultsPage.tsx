@@ -22,7 +22,7 @@ export default function ResultsPage() {
   return (
     <section>
       <Link to={`/results?season=${season}`} className="mb-3 inline-block text-sm text-zinc-400 hover:text-white">
-        ← {season} results
+        ← {season} Results
       </Link>
       <div role="group" aria-label="Session" className="mb-4 flex gap-2">
         {TYPES.map(([t, label]) => (

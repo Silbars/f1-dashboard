@@ -16,7 +16,7 @@ export default function DriverPage() {
   return (
     <section>
       <Link to={`/drivers?season=${season}`} className="mb-3 inline-block text-sm text-zinc-400 hover:text-white">
-        ← {season} drivers
+        ← {season} Drivers
       </Link>
       <QueryState q={q}>
         {({ driver: d, teams, results, totalPoints }) => {
@@ -31,7 +31,7 @@ export default function DriverPage() {
                 ['Team', teams.map((t) => t.name).join(', ') || '—'],
                 ['Nationality', d.nationality],
                 ['Born', d.dateOfBirth ? formatDate(d.dateOfBirth) : '—'],
-                [`${season} points`, <CountUp value={totalPoints} />],
+                [`${season} Points`, <CountUp value={totalPoints} />],
               ].map(([k, v]) => (
                 <div key={k as string} className="relative isolate flex min-h-24 flex-col justify-between gap-2 overflow-hidden rounded-lg p-4 text-white" style={tint(NEUTRAL)}>
                   <Surface />

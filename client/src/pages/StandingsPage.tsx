@@ -20,7 +20,7 @@ const differs = (s: Standings, p: Progress) => {
 
 function Championship({ s, season }: { s: Standings; season: number }) {
   const { kind } = s;
-  const title = kind === 'driver' ? 'drivers’' : 'constructors’';
+  const title = kind === 'driver' ? 'Drivers’' : 'Constructors’';
   const overview = useApi<SeasonOverview>(`/seasons/${season}/overview`);
   const drivers = useApi<DriverCard[]>(`/seasons/${season}/drivers`, kind === 'driver');
   const teams = useApi<TeamCard[]>(`/seasons/${season}/teams`, kind === 'constructor');
@@ -48,7 +48,7 @@ function Championship({ s, season }: { s: Standings; season: number }) {
       <div className="grid gap-4">
         <ColourCard
           className="motion-safe:animate-rise"
-          label={o && seasonDecided(o) ? `${season} ${title} champion` : 'Championship leader'}
+          label={o && seasonDecided(o) ? `${title} champion` : 'Championship leader'}
           name={leader.name}
           note={<><CountUp value={leader.points} /> points</>}
           season={season}
@@ -93,7 +93,7 @@ export default function StandingsPage({ kind }: { kind: 'drivers' | 'constructor
   useApi(`/seasons/${season}/${kind === 'drivers' ? 'drivers' : 'teams'}`);
   return (
     <>
-      <PageHeader title={`${season} ${kind === 'drivers' ? 'drivers’ championship' : 'constructors’ championship'}`}>
+      <PageHeader title={kind === 'drivers' ? 'Drivers’ championship' : 'Constructors’ championship'}>
         <SeasonSelect value={season} onChange={setSeason} />
       </PageHeader>
       <QueryState q={q}>

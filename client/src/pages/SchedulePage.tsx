@@ -240,7 +240,7 @@ export default function SchedulePage() {
   const q = useApi<Race[]>(`/seasons/${season}/schedule`);
   return (
     <section>
-      <PageHeader title={`${season} schedule`}>
+      <PageHeader title="Schedule">
         <SeasonSelect value={season} onChange={setSeason} />
       </PageHeader>
       <QueryState q={q}>

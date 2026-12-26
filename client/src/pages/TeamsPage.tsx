@@ -11,7 +11,7 @@ export default function TeamsPage() {
   const q = useApi<TeamCard[]>(`/seasons/${season}/teams`);
   return (
     <section className="@container">
-      <PageHeader title={`${season} teams`}>
+      <PageHeader title="Teams">
         <SeasonSelect value={season} onChange={setSeason} />
       </PageHeader>
       <QueryState q={q}>

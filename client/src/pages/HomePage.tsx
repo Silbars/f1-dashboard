@@ -191,7 +191,7 @@ function Dashboard({ h }: { h: HomeData }) {
       {!h.nextSession && first && (
         <ColourCard
           className="xl:col-span-2"
-          label={decided ? `${season} drivers’ champion` : 'Drivers’ championship leader'}
+          label={decided ? 'Drivers’ champion' : 'Drivers’ championship leader'}
           name={first.name}
           note={<><CountUp value={first.points} /> points</>}
           season={season}
@@ -203,7 +203,7 @@ function Dashboard({ h }: { h: HomeData }) {
       {!h.nextRace && firstTeam && (
         <ColourCard
           className="xl:col-span-2"
-          label={decided ? `${season} constructors’ champion` : 'Constructors’ championship leader'}
+          label={decided ? 'Constructors’ champion' : 'Constructors’ championship leader'}
           name={firstTeam.name}
           note={<><CountUp value={firstTeam.points} /> points</>}
           season={season}
@@ -250,7 +250,7 @@ function Dashboard({ h }: { h: HomeData }) {
       )}
 
       {(['driver', 'constructor'] as const).map((kind) => {
-        const title = `${season} ${kind}s’ standings`;
+        const title = kind === 'driver' ? 'Drivers’ standings' : 'Constructors’ standings';
         return (
           <section key={kind} className="card overflow-hidden p-0 xl:col-span-3">
             <h2 className="px-4 pt-4 pb-2 text-lg font-bold tracking-tight">{title}</h2>
@@ -279,7 +279,7 @@ export default function HomePage() {
   useApi(`/seasons/${THIS_YEAR}/teams`);
   return (
     <>
-      <PageHeader title={`${THIS_YEAR} season`} />
+      <PageHeader title="Home" />
       <QueryState q={q}>{(h) => <Dashboard h={h} />}</QueryState>
     </>
   );
