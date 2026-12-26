@@ -210,7 +210,7 @@ Read and validated at startup in `server/src/config.ts`; the server refuses to s
 | Server owns the replay clock      | Play, pause, seek and speed have one source of truth, and the server knows exactly which samples to send next. The browser times the clock with its own `performance.now()`, so a wrong computer clock can't shift playback. |
 | Interpolate in the browser        | Positions arrive about 4 times a second but the screen draws 60 times a second; blending between samples makes movement smooth without sending more data. |
 | Team colours keyed by constructor id | OpenF1 and Jolpica name teams differently ("Red Bull Racing" vs "Red Bull"), so names can't be matched reliably. The colours are a short hand-kept list in `server/src/services/teamColours.ts`; a new team shows a grey fallback until it is added. |
-| Cloud over a self-hosted laptop   | Uptime for evaluators matters more than avoiding cold starts; Docker keeps self-hosting possible later.                   |
+| Self-hosted, with Render as backup | The self-hosted site has no cold starts; the backup keeps the app reachable if it goes offline. Docker runs the same image on both. |
 | No Gemini, no Cloudinary          | They were only needed to match the syllabus; the app has no AI features or uploads.                                       |
 
 ## Roadmap
