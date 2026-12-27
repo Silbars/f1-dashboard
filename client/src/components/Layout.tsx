@@ -241,7 +241,8 @@ export function Layout({ account }: { account?: ReactNode }) {
           className={`grid overflow-hidden motion-safe:max-md:transition-[grid-template-rows,visibility,opacity] motion-safe:max-md:duration-450 motion-safe:max-md:ease-glide md:min-h-0 md:flex-1 md:grid-rows-[minmax(0,1fr)] ${menuOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] max-md:invisible max-md:opacity-0'}`}
         >
           <div className="flex min-h-0 min-w-0 flex-col">
-            <motion.nav layoutScroll id="sidebar-nav" aria-label="Main" className="shrink-0 overflow-x-hidden overflow-y-auto px-3 pb-4 md:min-h-0 md:flex-1">
+            {/* pt-1 and scroll-py-1 leave room for the focus ring, which this scroll box would clip. */}
+            <motion.nav layoutScroll id="sidebar-nav" aria-label="Main" className="shrink-0 overflow-x-hidden overflow-y-auto scroll-py-1 px-3 pt-1 pb-4 md:min-h-0 md:flex-1">
               {GROUPS.map((group, gi) => (
                 <div key={gi} className="mt-4 first:mt-0">
                   {group.heading && (
