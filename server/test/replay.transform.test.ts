@@ -7,7 +7,9 @@ import {
   outlineLap,
   pack,
   raceWindow,
+  safetyCars,
   toDrivers,
+  toLaps,
   toSamples,
   unpack,
 } from '../src/services/replay/transform.ts';
@@ -19,6 +21,15 @@ const lap = (driver_number: number, lap_number: number, date_start: string | nul
   date_start,
   lap_duration,
   is_pit_out_lap,
+  duration_sector_1: null,
+  duration_sector_2: null,
+  duration_sector_3: null,
+  i1_speed: null,
+  i2_speed: null,
+  st_speed: null,
+  segments_sector_1: [],
+  segments_sector_2: [],
+  segments_sector_3: [],
 });
 
 describe('raceWindow', () => {
@@ -71,6 +82,27 @@ describe('toSamples', () => {
   });
 });
 
+describe('toSamples with car data', () => {
+  const start = Date.parse('2026-10-11T12:00:00Z');
+  const place = (driver_number: number, ms: number) => ({ driver_number, date: new Date(start + ms).toISOString(), x: 5, y: 6 });
+  const car = (driver_number: number, ms: number, speed: number) => ({ driver_number, date: new Date(start + ms).toISOString(), speed });
+
+  it('gives each position the speed at that moment, from the readings either side', () => {
+    const cars = [car(1, 0, 100), car(1, 200, 200), car(2, 0, 50)];
+    expect(toSamples([place(1, 100), place(2, 0)], start, cars)).toEqual([
+      [2, 0, 5, 6, 50],
+      [1, 100, 5, 6, 150],
+    ]);
+  });
+
+  it('leaves the speed out when no reading is within 2 s', () => {
+    expect(toSamples([place(1, 5000), place(3, 0)], start, [car(1, 0, 100)])).toEqual([
+      [3, 0, 5, 6],
+      [1, 5000, 5, 6],
+    ]);
+  });
+});
+
 describe('formatGap', () => {
   it('formats numbers, keeps lap strings, and maps null to null', () => {
     expect(formatGap(1.2346)).toBe('+1.235');
@@ -103,6 +135,43 @@ describe('buildReplayData', () => {
   it('keeps grid positions from before lights out and every race-control message', () => {
     expect(data.positions.some(([, t]) => t < 0)).toBe(true);
     expect(data.events).toHaveLength(155);
+  });
+});
+
+describe('lap timing', () => {
+  const start = Date.parse('2026-10-11T12:03:39.077Z');
+  it('keeps the sector times, trap speeds and mini-sector colours of every lap', () => {
+    const laps = toLaps(fixture<OLap[]>('laps'), start);
+    expect(laps.find((l) => l.n === 10 && l.lap === 2)).toEqual({
+      n: 10,
+      lap: 2,
+      t: 108_191,
+      time: 100.617,
+      sectors: [29.394, 42.965, 28.258],
+      speeds: [302, 264, 289],
+      minis: ['gggggggp', 'gggggggy', 'ggyggggy'],
+    });
+  });
+
+  it('marks a pit-lane segment and anything unknown', () => {
+    const row = { ...lap(1, 1, '2026-10-11T12:03:39.077Z', null), segments_sector_1: [2064, 0, null, 2049] };
+    expect(toLaps([row], start)[0]!.minis[0]).toBe('l--g');
+  });
+});
+
+describe('safetyCars', () => {
+  const event = (t: number, category: string, flag: string | null, message: string) => ({ t, category, flag, message });
+  it('lists when a safety car, a virtual one or a red flag was in force', () => {
+    const events = [
+      event(5, 'Flag', 'YELLOW', 'YELLOW IN TRACK SECTOR 1'),
+      event(10, 'SafetyCar', null, 'SAFETY CAR DEPLOYED'),
+      event(40, 'Flag', 'CLEAR', 'TRACK CLEAR'),
+      event(50, 'SafetyCar', null, 'VSC DEPLOYED'),
+    ];
+    expect(safetyCars(events, 100)).toEqual([
+      { from: 10, to: 40, status: 'SAFETY CAR' },
+      { from: 50, to: 100, status: 'VSC' },
+    ]);
   });
 });
 

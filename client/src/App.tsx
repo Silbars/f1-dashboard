@@ -1,7 +1,8 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { AuthLayout } from './components/AuthLayout';
 import { AccountMenu, Layout } from './components/Layout';
+import { PageErrorBoundary } from './components/States';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
@@ -36,10 +37,20 @@ export function App() {
         <Route path="teams/:season/:teamId" element={<TeamPage />} />
         <Route path="head-to-head" element={<HeadToHeadPage />} />
         <Route path="replay" element={<ReplayPickerPage />} />
-        <Route path="replay/:sessionKey" element={<ReplayPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+      {/* The player fills the window, without the sidebar. */}
+      <Route
+        path="replay/:sessionKey"
+        element={
+          <PageErrorBoundary>
+            <Suspense fallback={<div className="min-h-dvh bg-carbon" />}>
+              <ReplayPage />
+            </Suspense>
+          </PageErrorBoundary>
+        }
+      />
       <Route element={<AuthLayout />}>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />

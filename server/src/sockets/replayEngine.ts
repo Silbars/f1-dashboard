@@ -6,6 +6,7 @@ export const TICK_MS = 250;
 export const LOOKAHEAD_MS = 2000;
 const SLOW_FETCH_MS = 300; // longer than this and the viewer sees "Buffering…"
 const BOARD_MIN_GAP_MS = 1000; // the leaderboard is sent at most once a second
+const FEED_LENGTH = 6;
 
 export type Speed = 1 | 2 | 4 | 8 | 16;
 export type Emit = (event: string, payload: unknown) => void;
@@ -65,9 +66,8 @@ export class ReplayEngine {
     this.lastBoardAt = -Infinity;
     this.epoch++;
     this.emitState(true);
-    // The banner shows the latest race-control message, so re-send the one in force at t.
-    const prior = this.session.data.events.filter((e) => e.t <= this.t).at(-1);
-    if (prior) this.emit('replay:event', prior);
+    // The race-control feed starts with what was said just before t.
+    for (const e of this.session.data.events.filter((e) => e.t <= this.t && e.flag !== 'BLUE').slice(-FEED_LENGTH)) this.emit('replay:event', e);
   }
 
   async tick(): Promise<void> {

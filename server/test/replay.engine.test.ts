@@ -55,6 +55,7 @@ const session: LoadedSession = {
   data,
   startsAtMs: Date.parse('2026-10-11T12:00:00.000Z'),
   track: null,
+  shape: null,
 };
 
 function harness() {
@@ -80,6 +81,14 @@ describe('boardAt', () => {
     expect(boardAt(data, 30_000).rows.map((r) => r.compound)).toEqual(['SOFT', 'MEDIUM']);
     expect(boardAt(data, 70_000).rows.find((r) => r.n === 2)?.compound).toBe('HARD');
     expect(boardAt(data, 70_000).lap).toBe(2);
+  });
+});
+
+describe('boardAt history', () => {
+  it('says what each gap was half a minute earlier, for closing or growing', () => {
+    const d = { ...data, intervals: [[2, 0, '+1.500', '+1.500'], [2, 40_000, '+0.900', '+0.900']] as ReplayData['intervals'] };
+    expect(boardAt(d, 20_000).rows.find((r) => r.n === 2)?.before).toEqual([null, null]);
+    expect(boardAt(d, 45_000).rows.find((r) => r.n === 2)).toMatchObject({ gap: '+0.900', before: ['+1.500', '+1.500'] });
   });
 });
 
@@ -168,10 +177,10 @@ describe('ReplayEngine', () => {
     expect(h.named('replay:state').every((s) => s.reset === true)).toBe(true);
   });
 
-  it('re-sends the race-control message in force after a seek', () => {
+  it('re-sends the latest race-control messages after a seek, oldest first', () => {
     const h = harness();
     h.engine.seek(60_000);
-    expect(h.named('replay:event').map((e) => e.category)).toEqual(['SafetyCar']);
+    expect(h.named('replay:event').map((e) => e.category)).toEqual(['Flag', 'SafetyCar']);
   });
 
   it('stops at the end of the race', async () => {

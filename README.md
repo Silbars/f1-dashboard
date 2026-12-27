@@ -30,7 +30,7 @@ The server sits between the browser and the two APIs. It queues and caches every
 - **Standings**: drivers' and constructors' championship tables for any season, linking to each driver's or team's page.
 - **Drivers and Teams**: cards laid out like the ones on formula1.com, with its driver photos, number lettering, cars and team logos from 2024 on (earlier seasons use OpenF1 headshots, or the driver's code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
 - **Head-to-Head** (`/head-to-head`): every pair of team-mates with their photos, and bars in the team colours showing how often each was ahead of the other in qualifying and in races. Pick a pair, or any two drivers of a season, to compare points (race and sprint), wins, podiums, non-finishes, how often each finished ahead in the race and in qualifying, and a race-by-race table of who was ahead and by how many places. It starts with the top two of the championship.
-- **Race replay** (`/replay`): the Race, and the Sprint on sprint weekends, of the 3 most recent Grand Prix weekends. Every car moves around a track map drawn from real GPS data, next to a live leaderboard (position, gap, interval, tyre) and a race-control banner (flags, safety car). Play, pause, seek and 1×–16× speed; Space plays and pauses, ← and → jump 10 seconds; clicking a driver in the leaderboard rings their car on the map.
+- **Race replay** (`/replay`): the Race, and the Sprint on sprint weekends, of the 3 most recent Grand Prix weekends. A full-window player with three views. **Race** has every car on a track map drawn from real GPS data, the running order, the closest battles and race control. **Battle** compares two drivers: the map is coloured by who was quicker in each of 14 sections, beside their live speeds, sector times, mini-sectors and the gap around the lap. **Timing** is the full timing screen. Play, pause, seek and 1×–16× speed; Space plays and pauses, ← and → jump 10 seconds; clicking a driver or a close battle opens the comparison. Nothing on screen gives away what happens later in the race.
 - **Accounts**: register, log in and log out; pick a favourite driver and team on the profile page; delete the account. Accounts are optional: only the profile page needs one.
 - **Resilience**: if the upstream data source fails, the app serves the last saved copy and shows a "Showing saved data" notice instead of an error.
 
@@ -53,7 +53,7 @@ Browser (React SPA)
 Express 5 + Socket.io server ──► MongoDB (Atlas): users, cached F1 data, circuit outlines, stored replays
    │
    ├──► rate-limited queue ──► Jolpica-F1 API   (schedules, results, standings)
-   └──► rate-limited queue ──► OpenF1 API       (car positions, laps, gaps, race control)
+   └──► rate-limited queue ──► OpenF1 API       (positions, speeds, laps, race control)
 
 GitHub Actions (Mon + Tue) ──► POST /api/internal/warm ──► stores the newest replays
 ```
@@ -70,11 +70,12 @@ GitHub Actions (Mon + Tue) ──► POST /api/internal/warm ──► stores th
 
 ### Race replay
 
-1. **Track outline.** OpenF1 records each car's position (x, y) about four times a second. The server takes one car's fastest clean lap and joins the dots; that outline *is* the circuit, so no track images are needed. The same idea draws the circuit thumbnails on the Schedule: the outline from the newest finished race at each circuit is thinned to at most 200 points and stored once per circuit (`CircuitOutline`). The schedule endpoint fetches missing outlines in the background so a page never waits on OpenF1's rate limit, and a circuit with no usable lap is stored empty and not retried.
-2. **Storage.** The warm job (`server/src/services/replay/warm.ts`) picks the Race and Sprint sessions of the 3 newest finished weekends, ordered by date. For each one it stores the session's laps, positions, gaps, tyre stints and race-control messages as one gzipped document (`ReplaySession`), then every minute of car positions as a gzipped `[driver, t, x, y]` array (`ReplayChunk`). A race is about 104 minutes and 4 MB. Older weekends are deleted, but only after the new ones are fully stored, so an OpenF1 outage never empties the replay list. Running it twice changes nothing.
-3. **Playback.** Each viewer gets their own `ReplayEngine` on the `/replay` Socket.io namespace (`server/src/sockets/`). The server owns the clock: every 250 ms it moves "now" forward by the elapsed time × speed and sends the next 2 seconds × speed of samples ahead of time, the leaderboard when it changes (at most once a second) and any new race-control messages. A missing minute is fetched from OpenF1 on demand, with a "Buffering…" notice if it takes longer than 300 ms.
-4. **Drawing.** The browser keeps the samples in a buffer and, on every animation frame, draws each car where it was at "now", placing it partway between the two samples either side (linear interpolation) so movement is smooth at 60 frames per second. Across a gap of more than 2 seconds the car is held still. The outline is drawn once per resize to an offscreen canvas.
-5. **Accessibility.** The canvas has `role="img"` and a label; the leaderboard is a real `<table>` and is its text equivalent. All controls are labelled buttons, the speed buttons report `aria-pressed`, and the position slider is a native range input.
+1. **Track outline.** OpenF1 records each car's position (x, y) about four times a second. The server takes one car's fastest clean lap and joins the dots; that outline *is* the circuit, so no track images are needed. The same idea draws the circuit thumbnails on the Schedule: the fastest lap of the newest finished race at each circuit becomes a smooth curve, with more points in corners than on straights, stored once per circuit (`CircuitOutline`). A race whose position feed kept freezing is skipped for the one before; a replay of such a race uses that outline too. The schedule endpoint fetches missing outlines in the background so a page never waits on OpenF1's rate limit, and a circuit with no usable lap is stored empty and not retried.
+2. **Storage.** The warm job (`server/src/services/replay/warm.ts`) picks the Race and Sprint sessions of the 3 newest finished weekends, ordered by date. For each one it stores the session's laps (with sector times, mini-sectors and trap speeds), positions, gaps, tyre stints and race-control messages as one gzipped document (`ReplaySession`), then every minute of car positions as a gzipped `[driver, t, x, y, speed]` array (`ReplayChunk`). A race is about 104 minutes and 5 MB. Both carry a `DATA_VERSION`: raise it when the stored format gains something, and the next run fetches older races again. A run that is cut short carries on from the minutes it has. Older weekends are deleted, but only after the new ones are fully stored, so an OpenF1 outage never empties the replay list. Running it twice changes nothing.
+3. **Playback.** Each viewer gets their own `ReplayEngine` on the `/replay` Socket.io namespace (`server/src/sockets/`). The server owns the clock: every 250 ms it moves "now" forward by the elapsed time × speed and sends the next 2 seconds × speed of samples ahead of time, the leaderboard when it changes (at most once a second) and any new race-control messages. A missing minute is fetched from OpenF1 on demand, with a "Loading" notice if it takes longer than 300 ms.
+4. **Drawing.** The browser keeps the samples in a buffer and, on every animation frame, draws each car where it was at "now", placing it partway between the two samples either side (linear interpolation) so movement is smooth at 60 frames per second. Across a gap of more than 2 seconds the car is held still.
+5. **Comparing two drivers.** OpenF1 gives three sector times per lap but not where on the track the timing lines are, so the warm job measures it (`server/src/services/replay/shape.ts`): it finds where the cars were when their sector times ended and takes the middle value. A lap is then turned into 401 times, one for each 1/400 of the way round, pinned to the official sector times. The browser compares two of those (`client/src/lib/battle.ts`). With about four positions a second, 14 sections is as fine as the data can honestly go, and a section closer than 0.05 seconds is shown in grey.
+6. **Accessibility.** The canvases have `role="img"` and a label; the Timing view is a real `<table>` and is their text equivalent. All controls are labelled buttons, the speed buttons report `aria-pressed`, and the position slider is a native range input.
 
 | Socket event | Direction | Payload |
 | ------------ | --------- | ------- |
@@ -84,8 +85,8 @@ GitHub Actions (Mon + Tue) ──► POST /api/internal/warm ──► stores th
 | `replay:seek` | client → server | `{ t }` (ms since lights out, clamped to the race) |
 | `replay:speed` | client → server | `{ x: 1 \| 2 \| 4 \| 8 \| 16 }` |
 | `replay:state` | server → client | `{ playing, speed, t, reset }` on every control change |
-| `replay:frames` | server → client | `{ samples: [driver, t, x, y][] }` |
-| `replay:board` | server → client | `{ t, lap, rows: [{ n, position, gap, interval, compound }] }` |
+| `replay:frames` | server → client | `{ samples: [driver, t, x, y, speed?][] }` |
+| `replay:board` | server → client | `{ t, lap, rows: [{ n, position, gap, interval, before, compound }] }` (`before`: gap and interval half a minute earlier) |
 | `replay:event` | server → client | `{ t, category, flag, message }` |
 | `replay:buffering` | server → client | `{ on }` |
 | `replay:error` | server → client | `{ code, message }` (`VALIDATION`, `NOT_FOUND`, `INTERNAL`) |
@@ -106,6 +107,8 @@ Every client payload is validated with Zod; bad input gets `replay:error` and th
 | GET    | `/api/seasons/:year/teams`, `/teams/:teamId`              | –        |
 | GET    | `/api/analytics/:year/head-to-head?a=&b=` (two driver ids) | –       |
 | GET    | `/api/replay/sessions` (stored replays, newest first)     | –        |
+| GET    | `/api/replay/:sessionKey/timing` (every lap's sector times, mini-sectors and speeds) | – |
+| GET    | `/api/replay/:sessionKey/laps/:n/:lap` (when car `n` reached each 1/400 of a lap) | – |
 | POST   | `/api/auth/register`, `/api/auth/login` (rate-limited: 20 per 15 min) | – |
 | POST   | `/api/auth/logout`                                        | –        |
 | GET    | `/api/auth/me`                                            | required |
@@ -158,7 +161,7 @@ Requirements: Node.js 26 or later, npm, and a MongoDB database (a free [MongoDB 
 
    Open http://localhost:5173.
 
-4. Fill the replays (about 20 minutes, because of OpenF1's rate limit). Until this has run, `/replay` says no replays are stored yet.
+4. Fill the replays (about 25 minutes, because of OpenF1's rate limit). Until this has run, `/replay` says no replays are stored yet.
 
    ```bash
    npm run warm -w server
@@ -207,7 +210,7 @@ Read and validated at startup in `server/src/config.ts`; the server refuses to s
 | Cache in MongoDB, fetch on request | Upstream rate limits, and Render's free tier sleeps, so scheduled jobs on the server would not run reliably.             |
 | Serve stale data over an error    | A slightly old standings table is more useful than an error page while the upstream API is down.                          |
 | One shared queue per upstream API | Keeps every request inside each API's published limits, even when many pages load at once.                                |
-| Replays stored ahead of time      | A full race is about 100 OpenF1 requests, which takes minutes at 30 requests per minute. Storing them weekly means a viewer never waits on OpenF1. |
+| Replays stored ahead of time      | A full race is about 200 OpenF1 requests (positions and speeds for each minute), which takes 7 minutes at 30 requests per minute. Storing them weekly means a viewer never waits on OpenF1. |
 | Weekly warm from GitHub Actions   | Render's free instance sleeps, so the server can't schedule its own jobs; an external cron wakes it and keeps it awake while the job runs. |
 | Minute chunks, gzipped JSON       | Positions compress to about a third of their JSON size, and a minute is a natural unit to fetch on demand and to seek into. A whole race is about 4 MB, so 3 weekends fit easily in Atlas's free 512 MB. |
 | Server owns the replay clock      | Play, pause, seek and speed have one source of truth, and the server knows exactly which samples to send next. The browser times the clock with its own `performance.now()`, so a wrong computer clock can't shift playback. |
@@ -225,7 +228,7 @@ Read and validated at startup in `server/src/config.ts`; the server refuses to s
 ## Data sources
 
 - **[Jolpica-F1](https://github.com/jolpica/jolpica-f1)**: schedules, results, standings, drivers and teams, through its Ergast-compatible API at `api.jolpi.ca`. Thanks to the Jolpica maintainers for keeping the Ergast data alive.
-- **[OpenF1](https://openf1.org)**: car positions, laps, gaps, tyre stints, race-control messages and team colours for the race replay, plus driver headshots and circuit outlines for the cards and the schedule, on its free tier. Used non-commercially.
+- **[OpenF1](https://openf1.org)**: car positions and speeds, laps, sector times, gaps, tyre stints, race-control messages and team colours for the race replay, plus driver headshots and circuit outlines for the cards and the schedule, on its free tier. Used non-commercially.
 - **[bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)**: surveyed circuit traces, used once to measure where each OpenF1 outline sits on the map (`client/src/lib/trackOnMap.ts`).
 - **[flagcdn.com](https://flagcdn.com)**: the country flags on the Schedule, saved as small PNGs in `client/public/flags`.
 

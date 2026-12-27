@@ -47,6 +47,17 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-f1: "Formula1", "Archivo", ui-sans-serif, sans-serif;
   --font-f1-text: "Titillium Web", ui-sans-serif, sans-serif;
+  /* The replay is always F1's own colours, whatever the livery. */
+  --color-carbon: #15151e;
+  --color-tower: #101017;
+  --color-panel: #1f1f2b;
+  --color-raise: #2b2b3a;
+  --color-rule: #38384a;
+  --color-soft: #b9b9c6;
+  --color-f1red: #e10600;
+  --color-fastest: #c04dff;
+  --color-personal: #2fd159;
+  --color-slower: #ffd21f;
   --color-accent: var(--accent);
   --color-accent-hi: var(--accent-hi);
   --color-accent-text: var(--accent-text);

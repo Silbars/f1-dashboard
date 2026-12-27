@@ -8,6 +8,12 @@ export interface StoredTrack {
   dnf: number[]; // driver numbers
 }
 
+/** What lap comparisons are measured against, worked out from the race's own laps once every chunk is stored. */
+export interface LapShape {
+  lines: [number, number]; // where sectors 1 and 2 end, as fractions of a lap
+  pace: number[]; // the share of the lap time used at even steps round a usual lap
+}
+
 export interface ReplaySessionDoc {
   sessionKey: number;
   meetingKey: number;
@@ -21,6 +27,8 @@ export interface ReplaySessionDoc {
   outline: [number, number][];
   data: Buffer; // gzipped ReplayData: laps, positions, intervals, stints and race-control events
   complete: boolean; // true once every minute chunk is stored
+  version?: number; // DATA_VERSION when it was stored; an older one is fetched again by the warm job
+  shape?: LapShape | null; // absent on older sessions, null when the race has no sector times
   track?: StoredTrack; // absent until first looked up
 }
 
@@ -37,6 +45,8 @@ const ReplaySessionSchema = new Schema<ReplaySessionDoc>({
   outline: { type: Schema.Types.Mixed, required: true },
   data: { type: Buffer, required: true },
   complete: { type: Boolean, default: false },
+  version: { type: Number },
+  shape: { type: Schema.Types.Mixed },
   track: { type: Schema.Types.Mixed },
 });
 

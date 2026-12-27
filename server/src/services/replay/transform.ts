@@ -1,6 +1,6 @@
-import type { BoardRow, ReplayBoard, ReplayDriver, ReplayEvent, ReplaySample, TrackStatus } from '@f1/shared';
+import type { BoardRow, ReplayBoard, ReplayDriver, ReplayEvent, ReplayLap, ReplaySample, ReplayTiming, TrackStatus } from '@f1/shared';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import type { ODriver, OInterval, OLap, OLocation, OPosition, ORaceControl, OStint } from '../openf1.ts';
+import type { OCarData, ODriver, OInterval, OLap, OLocation, OPosition, ORaceControl, OStint } from '../openf1.ts';
 
 const ms = (iso: string) => Date.parse(iso);
 
@@ -32,12 +32,50 @@ export function outlineLap(laps: OLap[]): { n: number; from: string; to: string 
   };
 }
 
-/** `(0, 0)` is OpenF1's no-signal value. */
-export function toSamples(rows: OLocation[], start: number): ReplaySample[] {
-  return rows
+const SPEED_GAP_MS = 2000; // a reading further away than this says nothing about now
+
+/** `(0, 0)` is OpenF1's no-signal value. Each position gets the car's speed at that moment, if `cars` has it. */
+export function toSamples(rows: OLocation[], start: number, cars: OCarData[] = []): ReplaySample[] {
+  const samples = rows
     .filter((r) => !(r.x === 0 && r.y === 0))
     .map((r): ReplaySample => [r.driver_number, ms(r.date) - start, r.x, r.y])
     .sort((a, b) => a[1] - b[1]);
+  const readings = new Map<number, [t: number, speed: number][]>();
+  for (const [n, t, v] of cars.map((c) => [c.driver_number, ms(c.date) - start, c.speed] as const).sort((a, b) => a[1] - b[1])) {
+    const list = readings.get(n);
+    if (list) list.push([t, v]);
+    else readings.set(n, [[t, v]]);
+  }
+  const next = new Map<number, number>(); // per car, the first reading after the last sample
+  for (const s of samples) {
+    const list = readings.get(s[0]);
+    if (!list) continue;
+    let i = next.get(s[0]) ?? 0;
+    while (i < list.length && list[i]![0] <= s[1]) i++;
+    next.set(s[0], i);
+    const near = [list[i - 1], list[i]].filter((r) => r !== undefined).filter(([t]) => Math.abs(t - s[1]) <= SPEED_GAP_MS);
+    const [a, b = a] = near;
+    if (a && b) s[4] = Math.round(a === b ? a[1] : a[1] + ((b[1] - a[1]) * (s[1] - a[0])) / (b[0] - a[0]));
+  }
+  return samples;
+}
+
+const MINI: Record<number, string> = { 2048: 'y', 2049: 'g', 2051: 'p', 2064: 'l' };
+
+export function toLaps(laps: OLap[], start: number): ReplayLap[] {
+  const minis = (segments: (number | null)[] | null) => (segments ?? []).map((s) => MINI[s ?? 0] ?? '-').join('');
+  return laps
+    .filter((l): l is OLap & { date_start: string } => l.date_start !== null)
+    .map((l) => ({
+      n: l.driver_number,
+      lap: l.lap_number,
+      t: ms(l.date_start) - start,
+      time: l.lap_duration,
+      sectors: [l.duration_sector_1, l.duration_sector_2, l.duration_sector_3] satisfies ReplayLap['sectors'],
+      speeds: [l.i1_speed, l.i2_speed, l.st_speed] satisfies ReplayLap['speeds'],
+      minis: [minis(l.segments_sector_1), minis(l.segments_sector_2), minis(l.segments_sector_3)] satisfies ReplayLap['minis'],
+    }))
+    .sort((a, b) => a.t - b.t);
 }
 
 export interface ReplayData {
@@ -46,6 +84,7 @@ export interface ReplayData {
   intervals: [n: number, t: number, gap: string | null, interval: string | null][];
   stints: [n: number, lapStart: number, lapEnd: number, compound: string | null][];
   events: ReplayEvent[];
+  timing?: ReplayLap[]; // absent on sessions stored before sector times were kept
 }
 
 export function formatGap(v: number | string | null): string | null {
@@ -74,6 +113,7 @@ export function buildReplayData(
     events: raw.raceControl
       .map((r) => ({ t: t(r.date), category: r.category, flag: r.flag, message: r.message }))
       .sort(byT),
+    timing: toLaps(raw.laps, start),
   };
 }
 
@@ -99,6 +139,23 @@ export function trackStatusAt(events: ReplayEvent[], t: number): TrackStatus {
   return yellows.includes('DOUBLE YELLOW') ? 'DOUBLE YELLOW' : (yellows[0] ?? 'GREEN');
 }
 
+/** The stretches of the race run behind a safety car, a virtual one or a red flag. */
+export function safetyCars(events: ReplayEvent[], durationMs: number): ReplayTiming['safetyCars'] {
+  const spans: ReplayTiming['safetyCars'] = [];
+  let status: TrackStatus = 'GREEN';
+  for (const { t } of events) {
+    const now = trackStatusAt(events, t);
+    if (now === status) continue;
+    const open = spans.at(-1);
+    if (open?.to === durationMs) open.to = t;
+    if (now === 'SAFETY CAR' || now === 'VSC' || now === 'RED') spans.push({ from: t, to: durationMs, status: now });
+    status = now;
+  }
+  return spans;
+}
+
+const BEFORE_MS = 30_000;
+
 /** The order, gaps and tyres at time t. Each list is sorted by t, so the scans stop at t. */
 export function boardAt(d: ReplayData, t: number): ReplayBoard {
   const position = new Map<number, number>();
@@ -107,9 +164,11 @@ export function boardAt(d: ReplayData, t: number): ReplayBoard {
     position.set(n, p);
   }
   const gaps = new Map<number, [string | null, string | null]>();
+  const before: typeof gaps = new Map();
   for (const [n, it, gap, interval] of d.intervals) {
     if (it > t) break;
     gaps.set(n, [gap, interval]);
+    if (it <= t - BEFORE_MS) before.set(n, [gap, interval]);
   }
   const lapOf = new Map<number, number>();
   for (const [n, lap, lt] of d.laps) {
@@ -120,7 +179,7 @@ export function boardAt(d: ReplayData, t: number): ReplayBoard {
     const lap = lapOf.get(n) ?? 0;
     const stint = d.stints.find(([sn, from, to]) => sn === n && from <= lap && lap <= to);
     const [gap, interval] = gaps.get(n) ?? [null, null];
-    return { n, position: p, gap, interval, compound: stint ? stint[3] : null };
+    return { n, position: p, gap, interval, before: before.get(n) ?? [null, null], compound: stint ? stint[3] : null };
   });
   rows.sort((a, b) => a.position - b.position);
   return { t, lap: Math.max(0, ...lapOf.values()), status: trackStatusAt(d.events, t), rows };

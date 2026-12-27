@@ -1,9 +1,13 @@
 import type { ReplaySessionSummary } from '@f1/shared';
 import { type RequestHandler, Router } from 'express';
 import { timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
 import { config } from '../config.ts';
 import { AppError } from '../errors.ts';
+import { EDGE_CACHE } from '../middleware/edgeCache.ts';
+import { validate } from '../middleware/validate.ts';
 import { ReplaySessionModel } from '../models/ReplaySession.ts';
+import { loadSession, timingOf, traceOf } from '../services/replay/store.ts';
 import { startWarm, warmStatus } from '../services/replay/warm.ts';
 
 export function replayRouter() {
@@ -22,6 +26,27 @@ export function replayRouter() {
     }));
     res.json(out);
   });
+
+  const Session = z.object({ sessionKey: z.coerce.number().int().positive() });
+  const load = async (sessionKey: number) => {
+    const session = await loadSession(sessionKey);
+    if (!session) throw new AppError(404, 'NOT_FOUND', `No stored replay ${sessionKey}`);
+    return session;
+  };
+  r.get('/:sessionKey/timing', validate({ params: Session }), async (_req, res) => {
+    const session = await load(res.locals.params.sessionKey);
+    res.set(EDGE_CACHE).json(timingOf(session));
+  });
+  r.get(
+    '/:sessionKey/laps/:n/:lap',
+    validate({ params: Session.extend({ n: z.coerce.number().int().positive(), lap: z.coerce.number().int().positive() }) }),
+    async (_req, res) => {
+      const { sessionKey, n, lap } = res.locals.params;
+      const trace = await traceOf(await load(sessionKey), n, lap);
+      if (!trace) throw new AppError(404, 'NOT_FOUND', `No lap ${lap} for car ${n}`);
+      res.set(EDGE_CACHE).json(trace);
+    },
+  );
   return r;
 }
 
