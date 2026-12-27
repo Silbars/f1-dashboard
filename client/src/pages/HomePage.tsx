@@ -1,4 +1,5 @@
 import type { DriverCard, HomeData, Race, SeasonOverview, StandingEntry, StandingsKind, TeamCard } from '@f1/shared';
+import { useQueries } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
@@ -14,9 +15,8 @@ import { f1Team } from '../lib/f1Media';
 import { dayRange, formatDateTime, SESSION_LABEL } from '../lib/format';
 import { buildProgress, seasonDecided } from '../lib/progress';
 import { officialRows, type StandingRow } from '../lib/standings';
-import { useApi } from '../lib/useApi';
+import { apiQuery, HOME_PATHS, useApi } from '../lib/useApi';
 import { useMe } from '../lib/useMe';
-import { THIS_YEAR } from '../lib/useSeason';
 
 const tile = 'relative isolate flex min-h-48 flex-col overflow-hidden rounded-lg p-4 font-f1-text text-white xl:col-span-2';
 const big = 'font-f1 text-xl leading-7 font-medium';
@@ -274,9 +274,7 @@ function Dashboard({ h }: { h: HomeData }) {
 export default function HomePage() {
   const q = useApi<HomeData>('/home');
   // Asked for alongside /home, so names and photos are ready when Dashboard reads them.
-  useApi(`/seasons/${THIS_YEAR}/overview`);
-  useApi(`/seasons/${THIS_YEAR}/drivers`);
-  useApi(`/seasons/${THIS_YEAR}/teams`);
+  useQueries({ queries: HOME_PATHS.map(apiQuery) });
   return (
     <>
       <PageHeader title="Home" />
