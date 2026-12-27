@@ -56,10 +56,7 @@ export function useReplay(sessionKey: number) {
     socket.on('replay:state', (s: ReplayState) => {
       const live = { ...s, at: performance.now() };
       stateRef.current = live;
-      if (s.reset) {
-        buffer.current.clear();
-        setEvents([]);
-      }
+      if (s.reset) buffer.current.clear();
       setState(live);
     });
     socket.on('replay:track', (t: ReplayTrack) => setTrack(t));
@@ -68,7 +65,8 @@ export function useReplay(sessionKey: number) {
       if (stateRef.current) pruneBefore(buffer.current, clockAt(stateRef.current, performance.now(), durationRef.current));
     });
     socket.on('replay:board', (b: ReplayBoard) => setBoard(b));
-    socket.on('replay:event', (e: ReplayEvent) => setEvents((prev) => [e, ...prev].slice(0, 40)));
+    socket.on('replay:feed', (said: ReplayEvent[]) => setEvents(said.toReversed()));
+    socket.on('replay:event', (e: ReplayEvent) => setEvents((prev) => [e, ...prev]));
     socket.on('replay:buffering', ({ on }: { on: boolean }) => setBuffering(on));
     socket.on('replay:error', (e: ReplayError) => setError(e));
 

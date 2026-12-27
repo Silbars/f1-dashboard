@@ -58,11 +58,11 @@ const session: LoadedSession = {
   shape: null,
 };
 
-function harness() {
+function harness(events = data.events) {
   let clock = 0;
   const emitted: [string, any][] = [];
   const emit: Emit = (event, payload) => emitted.push([event, payload]);
-  const engine = new ReplayEngine(session, emit, getSamples, () => clock);
+  const engine = new ReplayEngine({ ...session, data: { ...data, events } }, emit, getSamples, () => clock);
   return {
     engine,
     emitted,
@@ -177,10 +177,12 @@ describe('ReplayEngine', () => {
     expect(h.named('replay:state').every((s) => s.reset === true)).toBe(true);
   });
 
-  it('re-sends the latest race-control messages after a seek, oldest first', () => {
-    const h = harness();
+  it('sends every race-control message so far after a seek, oldest first and without blue flags', () => {
+    const said = Array.from({ length: 50 }, (_, i) => ({ t: i * 1000, category: 'Other', flag: null, message: `MESSAGE ${i}` }));
+    const h = harness([...said, { t: 49_500, category: 'Flag', flag: 'BLUE', message: 'BLUE' }, { t: 70_000, category: 'Other', flag: null, message: 'LATER' }]);
     h.engine.seek(60_000);
-    expect(h.named('replay:event').map((e) => e.category)).toEqual(['Flag', 'SafetyCar']);
+    expect(h.named('replay:feed')).toEqual([said]);
+    expect(h.named('replay:event')).toEqual([]);
   });
 
   it('stops at the end of the race', async () => {

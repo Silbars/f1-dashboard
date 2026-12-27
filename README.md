@@ -88,7 +88,8 @@ GitHub Actions (Mon + Tue) ──► POST /api/internal/warm ──► stores th
 | `replay:state` | server → client | `{ playing, speed, t, reset }` on every control change |
 | `replay:frames` | server → client | `{ samples: [driver, t, x, y, speed?][] }` |
 | `replay:board` | server → client | `{ t, lap, rows: [{ n, position, gap, interval, before, compound }] }` (`before`: gap and interval half a minute earlier) |
-| `replay:event` | server → client | `{ t, category, flag, message }` |
+| `replay:feed` | server → client | `[{ t, category, flag, message }]`: everything race control has said so far, on joining and after a seek |
+| `replay:event` | server → client | `{ t, category, flag, message }`: one new message |
 | `replay:buffering` | server → client | `{ on }` |
 | `replay:error` | server → client | `{ code, message }` (`VALIDATION`, `NOT_FOUND`, `INTERNAL`) |
 
