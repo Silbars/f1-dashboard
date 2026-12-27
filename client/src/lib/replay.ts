@@ -54,6 +54,35 @@ export function positionAt(list: ReplaySample[], t: number): [number, number] | 
   return [x0 + (next[2] - x0) * f, y0 + (next[3] - y0) * f];
 }
 
+/** The car's speed reading at time t in km/h, or null when there is none within 2 s. */
+export function speedAt(list: ReplaySample[], t: number): number | null {
+  const near = list.findLast((s) => s[1] <= t) ?? list[0];
+  return near && Math.abs(near[1] - t) <= HOLD_MS ? (near[4] ?? null) : null;
+}
+
+/** A gap as the timing feed writes it, in seconds; null for a car that is laps behind. */
+export const secondsOf = (gap: string | null) => (gap && /^\+[\d.]+$/.test(gap) ? Number(gap) : null);
+
+/** m:ss.mmm */
+export const formatLap = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
+
+/** The point at each fraction of a lap round a closed outline. */
+export function alongOutline(outline: [number, number][]): (p: number) => [number, number] {
+  const cum = [0];
+  outline.forEach(([x, y], i) => {
+    const [u, v] = outline[(i + 1) % outline.length]!;
+    cum.push(cum[i]! + Math.hypot(u - x, v - y));
+  });
+  return (p) => {
+    const d = (((p % 1) + 1) % 1) * cum.at(-1)!;
+    const i = Math.max(0, cum.findIndex((c) => c > d) - 1);
+    const [x, y] = outline[i]!;
+    const [u, v] = outline[(i + 1) % outline.length]!;
+    const f = (d - cum[i]!) / (cum[i + 1]! - cum[i]! || 1);
+    return [x + f * (u - x), y + f * (v - y)];
+  };
+}
+
 /** Uniform scale into the canvas minus padding, centred, with y flipped so larger y is higher on screen. */
 export function fitToCanvas(outline: [number, number][], w: number, h: number, pad = 24): (x: number, y: number) => [number, number] {
   const xs = outline.map((p) => p[0]);
@@ -82,12 +111,6 @@ export function formatClock(ms: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-/** Where a stint sits on a strategy bar, as percentages of the race: laps lapStart..lapEnd inclusive. */
-export function stintSpan(lapStart: number, lapEnd: number, totalLaps: number): { left: number; width: number } {
-  const laps = Math.max(totalLaps, 1);
-  return { left: ((lapStart - 1) / laps) * 100, width: ((lapEnd - lapStart + 1) / laps) * 100 };
 }
 
 /** A car whose samples around the replay time span no more than this (1/10 m, OpenF1's unit) is parked. */
@@ -125,23 +148,4 @@ export function retiredHidden(wasHidden: boolean, t: number, fromMs: number, par
   if (t < fromMs) return false;
   if (parked !== null) return parked;
   return othersHaveData() ? true : wasHidden;
-}
-
-/** Points spaced `spacing` apart along a closed path, each with the heading (radians) of the segment it sits on. */
-export function pathMarks(points: [number, number][], spacing: number): { x: number; y: number; angle: number }[] {
-  const marks: { x: number; y: number; angle: number }[] = [];
-  let next = spacing / 2;
-  let walked = 0;
-  points.forEach(([x0, y0], i) => {
-    const [x1, y1] = points[(i + 1) % points.length]!;
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    if (len === 0) return;
-    while (next <= walked + len) {
-      const f = (next - walked) / len;
-      marks.push({ x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, angle: Math.atan2(y1 - y0, x1 - x0) });
-      next += spacing;
-    }
-    walked += len;
-  });
-  return marks;
 }

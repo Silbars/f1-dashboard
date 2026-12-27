@@ -1,7 +1,7 @@
 import type { ReplayBoard, ReplayError, ReplayEvent, ReplayMeta, ReplaySample, ReplayState, ReplayTrack } from '@f1/shared';
 import { type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { addSamples, clockAt } from '../../lib/replay';
+import { addSamples, clockAt, pruneBefore } from '../../lib/replay';
 
 export type LiveState = ReplayState & { at: number }; // at: this tab's performance.now() when the state arrived
 
@@ -56,16 +56,17 @@ export function useReplay(sessionKey: number) {
     socket.on('replay:state', (s: ReplayState) => {
       const live = { ...s, at: performance.now() };
       stateRef.current = live;
-      if (s.reset) {
-        buffer.current.clear();
-        setEvents([]);
-      }
+      if (s.reset) buffer.current.clear();
       setState(live);
     });
     socket.on('replay:track', (t: ReplayTrack) => setTrack(t));
-    socket.on('replay:frames', ({ samples }: { samples: ReplaySample[] }) => addSamples(buffer.current, samples));
+    socket.on('replay:frames', ({ samples }: { samples: ReplaySample[] }) => {
+      addSamples(buffer.current, samples);
+      if (stateRef.current) pruneBefore(buffer.current, clockAt(stateRef.current, performance.now(), durationRef.current));
+    });
     socket.on('replay:board', (b: ReplayBoard) => setBoard(b));
-    socket.on('replay:event', (e: ReplayEvent) => setEvents((prev) => [e, ...prev].slice(0, 40)));
+    socket.on('replay:feed', (said: ReplayEvent[]) => setEvents(said.toReversed()));
+    socket.on('replay:event', (e: ReplayEvent) => setEvents((prev) => [e, ...prev]));
     socket.on('replay:buffering', ({ on }: { on: boolean }) => setBuffering(on));
     socket.on('replay:error', (e: ReplayError) => setError(e));
 

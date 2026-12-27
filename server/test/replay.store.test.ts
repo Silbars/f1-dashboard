@@ -11,7 +11,7 @@ const store = await import('../src/services/replay/store.ts');
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/openf1/${name}.json`, import.meta.url), 'utf8'));
 const session: OSession = {
-  session_key: 11388,
+  circuit_key: 4, session_key: 11388,
   session_name: 'Race',
   session_type: 'Race',
   meeting_key: 1296,
@@ -33,6 +33,7 @@ function answer(path: string): unknown[] {
     const to = Date.parse(/date<([^&]+)/.exec(path)![1]!);
     return location10s.filter((r: { date: string }) => Date.parse(r.date) >= from && Date.parse(r.date) < to);
   }
+  if (name === 'car_data') return [];
   return fixture(name);
 }
 

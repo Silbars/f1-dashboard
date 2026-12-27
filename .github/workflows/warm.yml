@@ -19,7 +19,7 @@ jobs:
           curl -fsS --retry 5 --retry-delay 20 --retry-all-errors -X POST \
             -H "Authorization: Bearer $WARM_TOKEN" "$APP_URL/api/internal/warm"
 
-      # Polling once a minute also keeps the instance awake for the ~15–20 minute job.
+      # Polling once a minute also keeps the instance awake for the job, 8 minutes a race.
       - name: Wait for the job to finish
         run: |
           for i in $(seq 1 50); do

@@ -1,7 +1,7 @@
 import { ReplayChunkModel } from '../../models/ReplayChunk.ts';
 import { ReplaySessionModel } from '../../models/ReplaySession.ts';
 import { type OMeeting, type OSession, openf1 } from '../openf1.ts';
-import { forgetSession, getChunk, ingestSession, loadSession, minutesOf } from './store.ts';
+import { DATA_VERSION, fetchChunk, forgetSession, ingestSession, loadSession, minutesOf, storeShape } from './store.ts';
 
 const FINISHED_AFTER_MS = 30 * 60_000; // a session is "finished" 30 min after its scheduled end
 
@@ -48,13 +48,16 @@ export async function warm(now = Date.now()): Promise<WarmResult> {
   const stored: number[] = [];
   for (const s of kept) {
     const k = s.session_key;
-    const existing = await ReplaySessionModel.findOne({ sessionKey: k }, { complete: 1 });
-    if (existing?.complete) continue;
+    const existing = await ReplaySessionModel.findOne({ sessionKey: k }, { complete: 1, version: 1 });
+    if (existing?.complete && existing.version === DATA_VERSION) continue;
     await ingestSession(s, names.get(s.meeting_key) ?? `Grand Prix ${s.meeting_key}`);
     forgetSession(k);
     const loaded = await loadSession(k);
     if (!loaded) throw new Error(`Session ${k} vanished after ingest`);
-    for (let m = 0; m < minutesOf(loaded); m++) await getChunk(loaded, m);
+    // A run that was cut short carries on from the minutes it had stored.
+    const done = new Set(await ReplayChunkModel.distinct('minute', { sessionKey: k, version: DATA_VERSION }));
+    for (let m = 0; m < minutesOf(loaded); m++) if (!done.has(m)) await fetchChunk(loaded, m);
+    await storeShape(loaded);
     await ReplaySessionModel.updateOne({ sessionKey: k }, { $set: { complete: true } });
     stored.push(k);
   }

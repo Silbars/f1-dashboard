@@ -309,7 +309,34 @@ export interface ReplayMeta {
   track: ReplayTrack | null;
 }
 
-export type ReplaySample = [n: number, t: number, x: number, y: number];
+/** speed is in km/h, and absent when the car sent no reading around that moment. */
+export type ReplaySample = [n: number, t: number, x: number, y: number, speed?: number];
+
+type Three<T> = [T, T, T];
+
+/** One lap as the timing system measured it, in seconds and km/h; null where it has no figure. */
+export interface ReplayLap {
+  n: number;
+  lap: number;
+  t: number; // replay time the lap began, ms
+  time: number | null;
+  sectors: Three<number | null>;
+  speeds: Three<number | null>; // at the end of sector 1, the end of sector 2 and on the main straight
+  minis: Three<string>; // a letter per mini-sector: p fastest of anyone, g personal best, y neither, l pit lane, - unknown
+}
+
+/** The whole race's timing. The page shows only what is over at the replay time. */
+export interface ReplayTiming {
+  laps: ReplayLap[];
+  /** Where sectors 1 and 2 end, as fractions of a lap; null when the race was stored without sector times. */
+  lines: [number, number] | null;
+  /** The share of its lap time a car has used at even steps round a usual lap, from 0 to 1. */
+  pace: number[];
+  safetyCars: { from: number; to: number; status: TrackStatus }[];
+}
+
+/** When a car reached each of even steps round a lap, in ms from the lap's start; null beyond where it got to. */
+export type ReplayLapTrace = (number | null)[];
 
 export interface ReplayState {
   playing: boolean;
@@ -323,12 +350,16 @@ export interface BoardRow {
   position: number;
   gap: string | null;
   interval: string | null;
+  before: [gap: string | null, interval: string | null]; // the same two, half a minute earlier
   compound: string | null;
 }
+
+export type TrackStatus = 'GREEN' | 'YELLOW' | 'DOUBLE YELLOW' | 'VSC' | 'SAFETY CAR' | 'RED' | 'CHEQUERED';
 
 export interface ReplayBoard {
   t: number;
   lap: number;
+  status: TrackStatus;
   rows: BoardRow[];
 }
 

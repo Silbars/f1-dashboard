@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
+import type { ReplaySample } from '@f1/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/config.ts';
 import { ReplayChunkModel } from '../src/models/ReplayChunk.ts';
 import { ReplaySessionModel } from '../src/models/ReplaySession.ts';
 import { openf1, type OSession } from '../src/services/openf1.ts';
-import { forgetSession } from '../src/services/replay/store.ts';
+import { clearChunkMemory, forgetSession, getChunk, ingestSession, loadSession } from '../src/services/replay/store.ts';
 import { pack } from '../src/services/replay/transform.ts';
 import { pickNewestWeekends, startWarm, warm, warmStatus } from '../src/services/replay/warm.ts';
 import { clearDb, startDb, stopDb } from './db.ts';
@@ -18,6 +19,7 @@ const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/op
 const location10s = fixture('location-10s');
 
 const session = (session_key: number, meeting_key: number, session_name: 'Race' | 'Sprint' | 'Practice', start: string, end: string): OSession => ({
+  circuit_key: 4,
   session_key,
   session_name,
   session_type: session_name,
@@ -55,6 +57,7 @@ function answer(path: string): unknown[] {
     const to = Date.parse(/date<([^&]+)/.exec(path)![1]!);
     return location10s.filter((r: { date: string }) => Date.parse(r.date) >= from && Date.parse(r.date) < to);
   }
+  if (name === 'car_data') return location10s.map((r: { date: string; driver_number: number }) => ({ date: r.date, driver_number: r.driver_number, speed: 123 }));
   return fixture(name);
 }
 
@@ -67,11 +70,26 @@ afterAll(stopDb);
 beforeEach(async () => {
   await clearDb();
   await waitForIdle();
+  clearChunkMemory();
   vi.mocked(openf1).mockReset();
   vi.mocked(openf1).mockImplementation(async (path: string) => answer(path) as never);
 });
 
 describe('pickNewestWeekends', () => {
+  it('draws the circuit from an earlier race when the position feed was frozen', async () => {
+    const lap = Array.from({ length: 200 }, (_, i) => ({ driver_number: 1, date: new Date(Date.parse('2025-08-03T13:10:00Z') + i * 400).toISOString(), x: Math.round(5000 * Math.cos(i / 32)), y: Math.round(5000 * Math.sin(i / 32)), z: 0 }));
+    const old = { ...SESSIONS[0]!, session_key: 9001, date_start: '2025-08-03T13:00:00+00:00', date_end: '2025-08-03T15:00:00+00:00' };
+    vi.mocked(openf1).mockImplementation(async (path: string) => {
+      if (path.startsWith('sessions?circuit_key=')) return [old] as never;
+      if (path.startsWith('location?session_key=9001')) return lap as never;
+      if (path.startsWith('location?') && path.includes('driver_number=')) return Array.from({ length: 200 }, (_, i) => ({ ...lap[i]!, x: Math.floor(i / 20) * 100 + 1, y: 1 })) as never;
+      return answer(path) as never;
+    });
+    await ingestSession(SESSIONS[0]!, 'Spanish Grand Prix');
+    const { outline } = (await ReplaySessionModel.findOne({ sessionKey: SESSIONS[0]!.session_key }))!;
+    expect(outline[0]).toEqual([5000, 0]);
+  });
+
   it('keeps the Race and Sprint of the 3 newest weekends by date, not meeting key', () => {
     const keys = pickNewestWeekends(SESSIONS, NOW).map((s) => s.session_key);
     expect(keys.sort()).toEqual([11301, 11302, 11386, 11388].sort());
@@ -117,6 +135,23 @@ describe('warm', () => {
     expect(calls.filter((p) => p.startsWith('location'))).toHaveLength(0);
   });
 
+  it('stores speeds, lap timing and the shape of a lap', async () => {
+    await warm(NOW);
+    const s = (await loadSession(11388))!;
+    expect(s.data.timing).toHaveLength(fixture('laps').length);
+    expect((await getChunk(s, 0)).every((x) => x[4] === 123)).toBe(true);
+  });
+
+  it('fetches a session again when an older version of the app stored it, and picks up where it stopped', async () => {
+    await warm(NOW);
+    await ReplaySessionModel.updateOne({ sessionKey: 11388 }, { $unset: { version: 1 } });
+    await ReplayChunkModel.updateMany({ sessionKey: 11388, minute: { $lt: 3 } }, { $unset: { version: 1 } });
+    vi.mocked(openf1).mockClear();
+    expect((await warm(NOW)).stored).toEqual([11388]);
+    const minutes = vi.mocked(openf1).mock.calls.filter(([p]) => p.startsWith('location') && !p.includes('driver_number='));
+    expect(minutes).toHaveLength(3);
+  });
+
   it('keeps existing replays when OpenF1 fails', async () => {
     await ReplaySessionModel.create({
       sessionKey: 1,
@@ -158,6 +193,50 @@ describe('replay routes', () => {
     expect(res.body.map((s: { sessionKey: number }) => s.sessionKey)).toEqual([2, 1]);
     expect(res.body[0]).not.toHaveProperty('data');
     expect(res.body[0]).toMatchObject({ sessionType: 'Sprint', startsAt: '2026-10-11T00:00:00.000Z' });
+  });
+
+  describe('one session', () => {
+    beforeEach(async () => {
+      forgetSession(5);
+      const samples: ReplaySample[] = [];
+      for (let t = 0; t < 60_000; t += 250) {
+        const p = Math.min(t / 40_000, 1) * 4000;
+        samples.push([1, t, p < 2000 ? p : 4000 - p, p < 2000 ? 0 : 50, 200]);
+      }
+      const data = {
+        laps: [[1, 1, 0], [1, 2, 40_000]],
+        positions: [],
+        intervals: [],
+        stints: [],
+        events: [{ t: 10, category: 'SafetyCar', flag: null, message: 'SAFETY CAR DEPLOYED' }],
+        timing: [
+          { n: 1, lap: 1, t: 0, time: 40, sectors: [10, 20, 10], speeds: [300, 280, 310], minis: ['g', 'y', 'p'] },
+          { n: 1, lap: 2, t: 40_000, time: null, sectors: [null, null, null], speeds: [null, null, null], minis: ['', '', ''] },
+        ],
+      };
+      await ReplaySessionModel.create({
+        sessionKey: 5, meetingKey: 1, meetingName: 'GP', countryName: 'X', sessionType: 'Race', startsAt: new Date('2026-10-11T00:00:00Z'),
+        durationMs: 60_000, totalLaps: 2, drivers: [], outline: [[0, 0], [2000, 0], [2000, 50], [0, 50]], data: pack(data),
+        shape: { lines: [0.25, 0.75], pace: Array.from({ length: 401 }, (_, i) => i / 400) },
+      });
+      await ReplayChunkModel.create({ sessionKey: 5, minute: 0, data: pack(samples) });
+    });
+
+    it('GET /api/replay/:sessionKey/timing answers every lap, the timing lines and the safety cars', async () => {
+      const res = await request(app).get('/api/replay/5/timing');
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ lines: [0.25, 0.75], laps: [{ n: 1, lap: 1, sectors: [10, 20, 10] }, { lap: 2 }], safetyCars: [{ from: 10, to: 60_000, status: 'SAFETY CAR' }] });
+      expect((await request(app).get('/api/replay/99/timing')).status).toBe(404);
+    });
+
+    it('GET /api/replay/:sessionKey/laps/:n/:lap answers when the car reached each point of the lap', async () => {
+      const res = await request(app).get('/api/replay/5/laps/1/1');
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(401);
+      expect(res.body.at(-1)).toBe(40_000);
+      expect((await request(app).get('/api/replay/5/laps/1/9')).status).toBe(404);
+      expect((await request(app).get('/api/replay/5/laps/one/1')).status).toBe(400);
+    });
   });
 
   it('internal warm routes need the bearer token', async () => {

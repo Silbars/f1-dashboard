@@ -16,6 +16,7 @@ export async function openf1<T>(path: string): Promise<T[]> {
 }
 
 export interface OSession {
+  circuit_key: number;
   session_key: number;
   session_name: string;
   session_type: string;
@@ -51,6 +52,21 @@ export interface OLap {
   date_start: string | null;
   lap_duration: number | null;
   is_pit_out_lap: boolean;
+  duration_sector_1: number | null;
+  duration_sector_2: number | null;
+  duration_sector_3: number | null;
+  i1_speed: number | null;
+  i2_speed: number | null;
+  st_speed: number | null;
+  segments_sector_1: (number | null)[] | null;
+  segments_sector_2: (number | null)[] | null;
+  segments_sector_3: (number | null)[] | null;
+}
+
+export interface OCarData {
+  driver_number: number;
+  date: string;
+  speed: number;
 }
 
 export interface OPosition {

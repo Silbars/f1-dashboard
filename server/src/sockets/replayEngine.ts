@@ -65,9 +65,8 @@ export class ReplayEngine {
     this.lastBoardAt = -Infinity;
     this.epoch++;
     this.emitState(true);
-    // The banner shows the latest race-control message, so re-send the one in force at t.
-    const prior = this.session.data.events.filter((e) => e.t <= this.t).at(-1);
-    if (prior) this.emit('replay:event', prior);
+    // Everything race control has said up to t.
+    this.emit('replay:feed', this.session.data.events.filter((e) => e.t <= this.t && e.flag !== 'BLUE'));
   }
 
   async tick(): Promise<void> {
@@ -124,7 +123,7 @@ export class ReplayEngine {
 
   private emitBoard() {
     const board: ReplayBoard = boardAt(this.session.data, this.t);
-    const json = JSON.stringify([board.lap, board.rows]);
+    const json = JSON.stringify([board.lap, board.status, board.rows]);
     if (json === this.lastBoard || this.now() - this.lastBoardAt < BOARD_MIN_GAP_MS) return;
     this.lastBoard = json;
     this.lastBoardAt = this.now();

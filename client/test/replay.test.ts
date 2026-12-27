@@ -1,6 +1,6 @@
 import type { ReplaySample } from '@f1/shared';
 import { describe, expect, it } from 'vitest';
-import { addSamples, clockAt, fitToCanvas, formatClock, positionAt, pruneBefore } from '../src/lib/replay';
+import { addSamples, alongOutline, clockAt, fitToCanvas, formatClock, formatLap, positionAt, pruneBefore, secondsOf, speedAt } from '../src/lib/replay';
 
 describe('positionAt', () => {
   const list: ReplaySample[] = [
@@ -89,5 +89,26 @@ describe('formatClock', () => {
     expect(formatClock(3_723_000)).toBe('1:02:03');
     expect(formatClock(0)).toBe('0:00:00');
     expect(formatClock(-5000)).toBe('0:00:00');
+  });
+});
+
+describe('speedAt', () => {
+  const list: ReplaySample[] = [[1, 0, 0, 0, 250], [1, 1000, 0, 0, 260], [1, 1500, 0, 0]];
+  it('is the latest reading, or null across a gap or without one', () => {
+    expect([speedAt(list, 999), speedAt(list, 1000), speedAt(list, 1600), speedAt(list, 9000), speedAt([], 0)]).toEqual([250, 260, null, null, null]);
+  });
+});
+
+describe('timing text', () => {
+  it('reads gaps in seconds and writes lap times', () => {
+    expect([secondsOf('+1.234'), secondsOf('+1 LAP'), secondsOf(null)]).toEqual([1.234, null, null]);
+    expect(formatLap(65.4)).toBe('1:05.400');
+  });
+});
+
+describe('alongOutline', () => {
+  it('walks the closed outline by distance', () => {
+    const at = alongOutline([[0, 0], [100, 0], [100, 100], [0, 100]]);
+    expect([at(0), at(0.125), at(0.5), at(0.875), at(1)]).toEqual([[0, 0], [50, 0], [100, 100], [0, 50], [0, 0]]);
   });
 });

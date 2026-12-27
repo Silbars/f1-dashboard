@@ -1,6 +1,6 @@
 import type { ReplaySample } from '@f1/shared';
 import { describe, expect, it } from 'vitest';
-import { parkedAt, pathMarks, retiredHidden } from '../src/lib/replay';
+import { parkedAt, retiredHidden } from '../src/lib/replay';
 
 const car = (...pts: [t: number, x: number, y: number][]): ReplaySample[] => pts.map(([t, x, y]) => [1, t, x, y]);
 
@@ -47,18 +47,5 @@ describe('retiredHidden', () => {
       throw new Error('should not be called');
     };
     expect(retiredHidden(false, 70_000, 60_000, true, never)).toBe(true);
-  });
-});
-
-describe('pathMarks', () => {
-  it('spaces marks along a closed path with the heading of their segment', () => {
-    // Out 100 and back: marks at 20, 60, 100 going out and 140, 180 coming back.
-    const marks = pathMarks([[0, 0], [100, 0]], 40);
-    expect(marks.map((m) => Math.round(m.x))).toEqual([20, 60, 100, 60, 20]);
-    expect(marks.map((m) => m.angle)).toEqual([0, 0, 0, Math.PI, Math.PI]);
-  });
-
-  it('skips repeated points instead of dividing by zero', () => {
-    expect(pathMarks([[0, 0], [0, 0], [30, 0]], 20).length).toBeGreaterThan(0);
   });
 });
