@@ -24,6 +24,10 @@ beforeEach(async () => {
   vi.mocked(jolpica.drivers).mockReset();
 });
 
+/** Expired copies are refreshed in the background; wait for the new one to be stored. */
+const refreshed = (key: string) =>
+  vi.waitFor(async () => expect((await CacheMeta.findOne({ key }))!.fetchedAt.getTime()).toBeGreaterThan(Date.now() - 60_000));
+
 describe('f1data', () => {
   it('fetches once, then serves from Mongo', async () => {
     vi.mocked(jolpica.schedule).mockResolvedValue(schedule2025);
@@ -41,9 +45,13 @@ describe('f1data', () => {
     // pretend the cached copy is from mid-2025 so it counts as stale
     await CacheMeta.updateOne({ key: 'drivers:2025' }, { $set: { fetchedAt: new Date('2025-06-01T00:00:00Z') } });
     vi.mocked(jolpica.drivers).mockRejectedValue(new Error('down'));
-    const r = await f1data.drivers(2025);
-    expect(r.stale).toBe(true);
-    expect(r.data.length).toBe(drivers2025.length);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await vi.waitFor(async () => {
+      const r = await f1data.drivers(2025);
+      expect(r.stale).toBe(true);
+      expect(r.data.length).toBe(drivers2025.length);
+    });
+    warn.mockRestore();
   });
 
   it('replaces a season list instead of duplicating it on refetch', async () => {
@@ -52,6 +60,7 @@ describe('f1data', () => {
     await CacheMeta.updateOne({ key: 'drivers:2025' }, { $set: { fetchedAt: new Date('2025-06-01T00:00:00Z') } });
     vi.mocked(jolpica.drivers).mockResolvedValue(drivers2025.slice(0, 5));
     await f1data.drivers(2025);
+    await refreshed('drivers:2025');
     expect(await DriverModel.countDocuments({ season: 2025 })).toBe(5);
   });
 
@@ -60,6 +69,7 @@ describe('f1data', () => {
     await f1data.drivers(2025);
     await CacheMeta.updateOne({ key: 'drivers:2025' }, { $set: { fetchedAt: new Date('2025-06-01T00:00:00Z') } });
     await Promise.all([f1data.drivers(2025), f1data.drivers(2025)]);
+    await refreshed('drivers:2025');
     expect(jolpica.drivers).toHaveBeenCalledTimes(2); // initial fill + one shared refresh
   });
 

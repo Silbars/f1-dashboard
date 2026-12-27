@@ -14,7 +14,8 @@ const HIDE = { _id: 0, __v: 0 } as const;
 
 const inflight = new Map<string, Promise<CacheResult<unknown>>>();
 
-function withMeta<T>(
+/** Caches one upstream fetch, recording when it was made under `key`. Callers asking for the same key at once share the work. */
+export function withMeta<T>(
   key: string,
   season: number,
   load: () => Promise<T>,
@@ -24,6 +25,7 @@ function withMeta<T>(
   const existing = inflight.get(key);
   if (existing) return existing as Promise<CacheResult<T>>;
   const p = cachedQuery({
+    key,
     season,
     load: async () => {
       const meta = await CacheMeta.findOne({ key }).lean();
@@ -39,7 +41,7 @@ function withMeta<T>(
   return p.finally(() => inflight.delete(key));
 }
 
-/** Upserts every doc by its key and deletes docs in `scope` that are no longer present. withMeta ensures one refresh per key at a time within this server process. */
+/** Upserts every doc by its key and deletes docs in `scope` that are no longer present. cachedQuery ensures one refresh per key at a time within this server process. */
 async function replaceAll<T extends object>(
   model: Model<T>,
   docs: T[],

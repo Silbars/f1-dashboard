@@ -127,10 +127,13 @@ describe('season endpoints', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       vi.mocked(jolpica.schedule).mockRejectedValue(new Error('down'));
-      const res = await request(app).get('/api/seasons/2025/schedule');
-      expect(res.status).toBe(200);
-      expect(res.headers['x-data-stale']).toBe('true');
-      expect(res.body).toHaveLength(24);
+      // The first request only starts the refresh that fails; the ones after it know.
+      await vi.waitFor(async () => {
+        const res = await request(app).get('/api/seasons/2025/schedule');
+        expect(res.status).toBe(200);
+        expect(res.headers['x-data-stale']).toBe('true');
+        expect(res.body).toHaveLength(24);
+      });
     } finally {
       warn.mockRestore();
     }
