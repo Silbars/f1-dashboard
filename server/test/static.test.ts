@@ -9,6 +9,7 @@ const dir = mkdtempSync(path.join(tmpdir(), 'client-'));
 writeFileSync(path.join(dir, 'index.html'), '<!doctype html><div id="root"></div>');
 mkdirSync(path.join(dir, 'assets'));
 writeFileSync(path.join(dir, 'assets', 'app.js'), 'console.log(1)');
+writeFileSync(path.join(dir, 'flag.png'), 'png');
 const app = createApp({ clientDir: dir });
 
 describe('serving the built client', () => {
@@ -16,6 +17,13 @@ describe('serving the built client', () => {
     const res = await request(app).get('/assets/app.js');
     expect(res.status).toBe(200);
     expect(res.text).toBe('console.log(1)');
+  });
+
+  it('lets browsers keep hashed assets for a year, other files for an hour, and the page not at all', async () => {
+    const cacheControl = async (url: string) => (await request(app).get(url)).headers['cache-control'];
+    expect(await cacheControl('/assets/app.js')).toBe('public, max-age=31536000, immutable');
+    expect(await cacheControl('/flag.png')).toBe('public, max-age=3600');
+    expect(await cacheControl('/')).toBe('public, max-age=0');
   });
 
   it('lets pages load images from formula1.com', async () => {

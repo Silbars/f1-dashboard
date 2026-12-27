@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { ApiError } from './lib/api';
+import { prefetchHome } from './lib/useApi';
 import { SeasonProvider } from './lib/useSeason';
 import './index.css';
 
@@ -18,6 +19,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+prefetchHome(queryClient, window.location.pathname);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

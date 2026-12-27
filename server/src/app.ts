@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
@@ -47,6 +48,8 @@ export function createApp(opts: { clientDir?: string } = {}) {
 
   if (opts.clientDir) {
     const clientDir = opts.clientDir;
+    // Vite puts a content hash in these names, so a changed file is a new address.
+    app.use('/assets', express.static(path.join(clientDir, 'assets'), { index: false, maxAge: '1y', immutable: true }));
     app.use(express.static(clientDir, { index: false, maxAge: '1h' }));
     app.use('/assets', (_req, res) => {
       res.sendStatus(404);

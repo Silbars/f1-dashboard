@@ -28,42 +28,55 @@ describe('cachedQuery', () => {
 
   it('returns fresh cache without calling upstream', async () => {
     const fetch = vi.fn();
-    const r = await cachedQuery({ season: 2026, load: async () => fresh, fetch, save: vi.fn(), now });
+    const r = await cachedQuery({ key: 'fresh', season: 2026, load: async () => fresh, fetch, save: vi.fn(), now });
     expect(r).toEqual({ data: 'cached', stale: false });
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('refetches and saves when the cache is stale', async () => {
+  it('answers with the expired copy at once and refreshes behind it', async () => {
+    const upstream = Promise.withResolvers<string>();
     const save = vi.fn();
-    const r = await cachedQuery({ season: 2026, load: async () => old, fetch: async () => 'new', save, now });
-    expect(r).toEqual({ data: 'new', stale: false });
-    expect(save).toHaveBeenCalledWith('new', now());
+    const r = await cachedQuery({ key: 'expired', season: 2026, load: async () => old, fetch: () => upstream.promise, save, now });
+    expect(r).toEqual({ data: 'cached', stale: false });
+    expect(save).not.toHaveBeenCalled();
+    upstream.resolve('new');
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith('new', now()));
+  });
+
+  it('runs one refresh per key at a time', async () => {
+    const upstream = Promise.withResolvers<string>();
+    const fetch = vi.fn(() => upstream.promise);
+    const save = vi.fn();
+    const ask = () => cachedQuery({ key: 'single', season: 2026, load: async () => old, fetch, save, now });
+    await ask();
+    await ask();
+    expect(fetch).toHaveBeenCalledOnce();
+    upstream.resolve('new');
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
   });
 
   it('fetches when nothing is cached', async () => {
-    const r = await cachedQuery({ season: 2026, load: async () => null, fetch: async () => 'new', save: vi.fn(), now });
+    const r = await cachedQuery({ key: 'empty', season: 2026, load: async () => null, fetch: async () => 'new', save: vi.fn(), now });
     expect(r).toEqual({ data: 'new', stale: false });
   });
 
-  it('serves the stale copy when upstream fails', async () => {
+  it('marks the copy stale once a refresh has failed, until one succeeds', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const r = await cachedQuery({
-      season: 2026,
-      load: async () => old,
-      fetch: async () => {
-        throw new Error('down');
-      },
-      save: vi.fn(),
-      now,
-    });
-    expect(r).toEqual({ data: 'cached', stale: true });
-    expect(warn).toHaveBeenCalledOnce();
+    const fetch = vi.fn<() => Promise<string>>().mockRejectedValue(new Error('down'));
+    const save = vi.fn();
+    const ask = () => cachedQuery({ key: 'failing', season: 2026, load: async () => old, fetch, save, now });
+    expect((await ask()).stale).toBe(false); // the failure is not known yet
+    await vi.waitFor(async () => expect(await ask()).toEqual({ data: 'cached', stale: true }));
+    expect(warn).toHaveBeenCalled();
+    fetch.mockResolvedValue('new');
+    await vi.waitFor(async () => expect((await ask()).stale).toBe(false));
     warn.mockRestore();
   });
 
   it('throws 503 UPSTREAM_UNAVAILABLE when upstream fails and nothing is cached', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const p = cachedQuery({
+      key: 'down',
       season: 2026,
       load: async () => null,
       fetch: async () => {
