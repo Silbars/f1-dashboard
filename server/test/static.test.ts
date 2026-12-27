@@ -23,7 +23,7 @@ describe('serving the built client', () => {
     const cacheControl = async (url: string) => (await request(app).get(url)).headers['cache-control'];
     expect(await cacheControl('/assets/app.js')).toBe('public, max-age=31536000, immutable');
     expect(await cacheControl('/flag.png')).toBe('public, max-age=3600');
-    expect(await cacheControl('/')).toBe('public, max-age=0');
+    expect(await cacheControl('/')).toBe('no-cache');
   });
 
   it('lets pages load images from formula1.com', async () => {
