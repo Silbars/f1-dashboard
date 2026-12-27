@@ -6,7 +6,8 @@ import { WakingBanner } from '../components/Layout';
 import { ErrorState } from '../components/States';
 import { BattlePanel } from '../features/replay/BattlePanel';
 import { ControlBar } from '../features/replay/ControlBar';
-import { type Duel, NEUTRAL } from '../features/replay/drawTrack';
+import { aeroZones } from '../features/replay/aero';
+import { AERO, type Duel, NEUTRAL } from '../features/replay/drawTrack';
 import { GapChart } from '../features/replay/GapChart';
 import { orderOf, type Pair, pairColours, type Race, sharedLap, useDrivers, useReplayTime, useRetired, useRuns, useTiming, type View } from '../features/replay/race';
 import { RacePanel } from '../features/replay/RacePanel';
@@ -176,6 +177,13 @@ function Player({ race, board, events, out, buffering, problem, controls }: Play
   const status = board && STATUS[board.status];
   const names = duel?.pair.map((n) => drivers.get(n)!.short);
   const lap = pair ? sharedLap(laps, pair, t) - (live ? 0 : 1) : 0;
+  const legend: [background: string, label: string][] = [];
+  if (duel && names && race.timing?.lines) {
+    legend.push([duel.colours[0], `${names[0]} quicker`], [duel.colours[1], `${names[1]} quicker`], [NEUTRAL, 'Within 0.05 s']);
+    if (live) legend.push([`${NEUTRAL}59`, 'Faded: last lap']);
+  } else if (view === 'race' && race.track?.corners.length && aeroZones(race.meta.session).length > 0) {
+    legend.push([`repeating-linear-gradient(90deg, ${AERO} 0 2px, transparent 2px 5px)`, 'Active aero zone, where the wings can open']);
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-carbon pb-26 font-f1-text text-[15px]/[1.35] tabular-nums lg:grid lg:h-dvh lg:grid-cols-[196px_minmax(0,1fr)_330px] lg:grid-rows-[56px_minmax(0,1fr)_88px] lg:pb-0 xl:grid-cols-[268px_minmax(0,1fr)_408px]">
@@ -228,16 +236,11 @@ function Player({ race, board, events, out, buffering, problem, controls }: Play
             className={`max-lg:order-1 ${view === 'battle' ? 'max-lg:hidden' : ''}`}
           />
           <main className="flex min-h-0 min-w-0 flex-col">
-            {duel && names && race.timing?.lines && (
+            {legend.length > 0 && (
               <p className="flex flex-wrap gap-x-4.5 gap-y-1 px-5 pt-3 text-sm text-soft max-lg:px-3.5">
-                {[
-                  [duel.colours[0], `${names[0]} quicker`],
-                  [duel.colours[1], `${names[1]} quicker`],
-                  [NEUTRAL, 'Within 0.05 s'],
-                  ...(live ? [[`${NEUTRAL}59`, 'Faded: last lap']] : []),
-                ].map(([colour, label]) => (
+                {legend.map(([background, label]) => (
                   <span key={label} className="flex items-center gap-1.5">
-                    <i className="h-2 w-4.5 rounded-xs" style={{ background: colour }} />
+                    <i className="h-2 w-4.5 rounded-xs" style={{ background }} />
                     {label}
                   </span>
                 ))}

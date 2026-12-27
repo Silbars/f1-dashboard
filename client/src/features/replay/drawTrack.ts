@@ -1,6 +1,7 @@
 import type { BoardRow } from '@f1/shared';
 import { CLOSE, edge, sectionsOf, sectorAt } from '../../lib/battle';
 import { alongOutline, positionAt, speedAt } from '../../lib/replay';
+import { aeroZones, besideTrack, outsideOf, zonesOnLap } from './aero';
 import { inkFor, luma, type Pair, type Race, type RunOf, sharedLap } from './race';
 
 type Pt = [number, number];
@@ -9,6 +10,7 @@ type Box = [x: number, y: number, w: number, h: number];
 
 const CARBON = '#15151e';
 const SOFT = '#b9b9c6';
+export const AERO = '#35d26a';
 export const NEUTRAL = '#77778c'; // a section too close to call
 export const f1Font = (px: number) => `500 ${px}px Formula1, "Titillium Web", sans-serif`;
 export const textFont = (px: number) => `400 ${px}px "Titillium Web", sans-serif`;
@@ -21,15 +23,16 @@ export interface MapLayout {
   fit: (p: Pt) => Pt;
   at: (p: number) => Pt; // canvas point at a fraction of the lap
   line: Pt[]; // the lap in even steps, to keep labels off it
+  outside: 1 | -1; // the side of the track that is outside it: 1 is the driver's left
   sections: { from: number; to: number; path: Path2D }[];
-  callouts: (Pt | null)[]; // the middle of each sector's label
+  callouts: (Pt | null)[]; // the middle of each sector's label in the Battle view
+  corners: { text: string; at: Pt }[];
+  aero: Pt[][]; // beside the track, where the wings may open
+  sectors: (Pt | null)[]; // the middle of each sector's label in the Race view
 }
 
-const CALLOUT_W = 62; // half sizes
-const CALLOUT_H = 22;
-
-/** Each sector's label goes where it is clear of the track and of the labels already placed. */
-function placeCallouts(l: Omit<MapLayout, 'callouts'>, lines: Pt): (Pt | null)[] {
+/** Each sector's label (halfW and halfH are half its size) goes where it is clear of the given points and of the labels already placed. */
+function placeCallouts(l: Pick<MapLayout, 'w' | 'h' | 'at'>, lines: Pt, points: Pt[], halfW: number, halfH: number): (Pt | null)[] {
   const placed: (Pt | null)[] = [];
   const bounds = [0, ...lines, 1];
   for (let s = 0; s < 3; s++) {
@@ -41,12 +44,12 @@ function placeCallouts(l: Omit<MapLayout, 'callouts'>, lines: Pt): (Pt | null)[]
       const [x2, y2] = l.at(p + 0.004);
       const len = Math.hypot(x2 - x, y2 - y) || 1;
       for (const side of [1, -1]) {
-        for (const off of [40, 60, 80]) {
+        for (const off of [halfH + 18, halfH + 38, halfH + 58]) {
           const cx = x + ((y2 - y) / len) * off * side * 1.3;
           const cy = y - ((x2 - x) / len) * off * side;
-          if (cx < CALLOUT_W + 6 || cx > l.w - CALLOUT_W - 6 || cy < CALLOUT_H + 6 || cy > l.h - CALLOUT_H - 6) continue;
-          let clear = Math.min(...l.line.map(([u, v]) => Math.max(Math.abs(u - cx) - CALLOUT_W, Math.abs(v - cy) - CALLOUT_H)));
-          for (const c of placed) if (c) clear = Math.min(clear, Math.max(Math.abs(c[0] - cx) - 2 * CALLOUT_W, Math.abs(c[1] - cy) - 2 * CALLOUT_H));
+          if (cx < halfW + 6 || cx > l.w - halfW - 6 || cy < halfH + 6 || cy > l.h - halfH - 6) continue;
+          let clear = Math.min(...points.map(([u, v]) => Math.max(Math.abs(u - cx) - halfW, Math.abs(v - cy) - halfH)));
+          for (const c of placed) if (c) clear = Math.min(clear, Math.max(Math.abs(c[0] - cx) - 2 * halfW, Math.abs(c[1] - cy) - 2 * halfH));
           const score = Math.min(clear, 16) - off * 0.05 - Math.abs(i - 10) * 0.3;
           if (!best || score > best.score) best = { at: [cx, cy], score };
         }
@@ -58,7 +61,9 @@ function placeCallouts(l: Omit<MapLayout, 'callouts'>, lines: Pt): (Pt | null)[]
 }
 
 /** Fits the circuit to the canvas, turned on its side when that makes it larger. */
-export function layoutMap(outline: Pt[], lines: Pt | null, w: number, h: number): MapLayout {
+export function layoutMap({ meta, timing, track }: Race, w: number, h: number): MapLayout {
+  const { outline } = meta;
+  const lines = timing?.lines ?? null;
   const small = w < 520;
   const pad = small ? 34 : 64;
   const fits = [([x, y]: Pt): Pt => [x, -y], ([x, y]: Pt): Pt => [y, x]].map((turn) => {
@@ -84,8 +89,27 @@ export function layoutMap(outline: Pt[], lines: Pt | null, w: number, h: number)
     for (let i = 0; i <= 24; i++) path.lineTo(...at(from + gap + ((to - from - 2 * gap) * i) / 24));
     return { from, to, path };
   });
-  const layout = { w, h, small, fit, at, sections, line: Array.from({ length: 300 }, (_, i) => at(i / 300)) };
-  return { ...layout, callouts: lines ? placeCallouts(layout, lines) : [] };
+  const line = Array.from({ length: 300 }, (_, i) => at(i / 300));
+  const aero = zonesOnLap(aeroZones(meta.session), track?.corners ?? [], outline).map((zone) => besideTrack(at, line, zone, small ? 10 : 14));
+  const room = ([x, y]: Pt, points: Pt[]) => Math.min(...points.map(([u, v]) => Math.hypot(u - x, v - y)));
+  const corners = (track?.corners ?? []).map(({ number, x, y, angle }) => {
+    const turn = (angle * Math.PI) / 180;
+    const [u, v] = fit([x, y]);
+    const [u2, v2] = fit([x + Math.cos(turn), y + Math.sin(turn)]);
+    const len = Math.hypot(u2 - u, v2 - v) || 1;
+    const out = (off: number): Pt => [u + ((u2 - u) * off) / len, v + ((v2 - v) * off) / len];
+    const near = out(small ? 13 : 17);
+    if (room(near, aero.flat()) >= 11) return { text: String(number), at: near };
+    // An aero zone would run through the number: put it beyond the zone, or else across the track.
+    const spots = [out(small ? 21 : 27), out(small ? -13 : -17)];
+    return { text: String(number), at: spots.find((spot) => room(spot, [...line, ...aero.flat()]) >= 9) ?? near };
+  });
+  const place = (points: Pt[], halfW: number, halfH: number) => (lines ? placeCallouts({ w, h, at }, lines, points, halfW, halfH) : []);
+  return {
+    w, h, small, fit, at, sections, line, outside: outsideOf(line), corners, aero,
+    callouts: place(line, 62, 22),
+    sectors: place([...line, ...corners.map((corner) => corner.at), ...aero.flat()], 28, 9),
+  };
 }
 
 function strokePath(c: Ctx, pts: Pt[], close = false) {
@@ -114,8 +138,8 @@ const carsOf = ({ race, rows, t }: Scene, l: MapLayout) =>
     return p && driver ? [{ n, driver, at: l.fit(p) }] : [];
   });
 
-/** The circuit itself, the same in both views: a wide band and the pit lane. */
-function drawBand(c: Ctx, l: MapLayout, { meta, track }: Race) {
+/** The circuit itself, as a band, and the pit lane. */
+function drawBand(c: Ctx, l: MapLayout, { meta, track }: Race, width: number, colour: string) {
   c.lineJoin = 'round';
   c.lineCap = 'butt';
   if (track && track.pitLane.length > 1) {
@@ -123,15 +147,15 @@ function drawBand(c: Ctx, l: MapLayout, { meta, track }: Race) {
     c.lineWidth = 3;
     strokePath(c, track.pitLane.map(l.fit));
   }
-  c.strokeStyle = '#2f2f3f';
-  c.lineWidth = l.small ? 12 : 18;
+  c.strokeStyle = colour;
+  c.lineWidth = width;
   strokePath(c, meta.outline.map(l.fit), true);
 }
 
-/** White lines across the band: the start line, and a thinner one where each sector ends. */
-function drawLines(c: Ctx, l: MapLayout, { timing }: Race) {
+/** White lines across the band at fractions of the lap: thinner where a sector ends than at the start line. */
+function drawLines(c: Ctx, l: MapLayout, at: number[]) {
   c.strokeStyle = '#ffffff';
-  for (const p of [0, ...(timing?.lines ?? [])]) {
+  for (const p of at) {
     const [x, y] = l.at(p);
     const [x2, y2] = l.at(p + 0.004);
     const len = Math.hypot(x2 - x, y2 - y) || 1;
@@ -142,12 +166,69 @@ function drawLines(c: Ctx, l: MapLayout, { timing }: Race) {
   }
 }
 
-/** Race view: every car in its team's colour, with its name. */
+/** The chequered start line, and an arrow inside the track for the direction of travel; returns the arrow's place. */
+function drawStart(c: Ctx, l: MapLayout): Box {
+  const [x, y] = l.at(0);
+  const [x2, y2] = l.at(0.004);
+  c.save();
+  c.translate(x, y);
+  const turn = Math.atan2(y2 - y, x2 - x);
+  c.rotate(turn);
+  c.fillStyle = '#ffffff';
+  c.fillRect(-4.5, -11.5, 9, 23);
+  c.fillStyle = CARBON;
+  for (let i = 0; i < 2; i++) {
+    for (let j = -3; j < 3; j++) {
+      if ((i + j) & 1) c.fillRect(i * 3.5 - 3.5, j * 3.5, 3.5, 3.5);
+    }
+  }
+  c.strokeStyle = '#ffffff';
+  c.lineWidth = 2;
+  const side = 15 * l.outside;
+  strokePath(c, [[4, side], [32, side]]);
+  strokePath(c, [[25, side - 5], [32, side], [25, side + 5]]);
+  c.restore();
+  const [ax, ay] = [x + 20 * Math.cos(turn) - side * Math.sin(turn), y + 20 * Math.sin(turn) + side * Math.cos(turn)];
+  return [ax - 10, ay - 10, 20, 20];
+}
+
+/** Race view: the circuit with its turns, sectors and active aero zones, and every car with its name. */
 export function drawRace(c: Ctx, l: MapLayout, scene: Scene, slots: NameSlots, still: boolean) {
   const { w, h, small } = l;
   const radius = small ? 6 : 8;
-  drawBand(c, l, scene.race);
-  drawLines(c, l, scene.race);
+  drawBand(c, l, scene.race, small ? 4 : 5, '#6e6e84');
+  c.strokeStyle = AERO;
+  c.lineWidth = small ? 4 : 6;
+  for (const path of l.aero) {
+    c.setLineDash([2, 3]);
+    strokePath(c, path);
+    c.setLineDash([]);
+    // A solid block at each end.
+    for (const [[x, y], [u, v]] of [path.slice(0, 2), path.slice(-2).reverse()] as [Pt, Pt][]) {
+      const k = 4 / (Math.hypot(u - x, v - y) || 1);
+      strokePath(c, [[x, y], [x + (u - x) * k, y + (v - y) * k]]);
+    }
+  }
+  drawLines(c, l, scene.race.timing?.lines ?? []);
+  const arrow = drawStart(c, l);
+
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = SOFT;
+  c.font = textFont(small ? 11 : 13);
+  for (const { text, at } of l.corners) c.fillText(text, ...at);
+  const labels: Box[] = [arrow, ...l.corners.map(({ at: [x, y] }): Box => [x - 8, y - 8, 16, 16])];
+  l.sectors.forEach((at, i) => {
+    if (!at) return;
+    const box: Box = [at[0] - 28, at[1] - 9, 56, 18];
+    labels.push(box);
+    c.fillStyle = '#2f2f3f';
+    c.beginPath();
+    c.roundRect(...box, 4);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.fillText(`Sector ${i + 1}`, ...at);
+  });
 
   const cars = carsOf(scene, l);
   c.lineWidth = 2;
@@ -168,6 +249,7 @@ export function drawRace(c: Ctx, l: MapLayout, scene: Scene, slots: NameSlots, s
   c.textBaseline = 'middle';
   const high = small ? 12 : 14;
   const names: Box[] = [];
+  const lines = [...l.line, ...l.aero.flat()];
   for (const { n, driver, at: [x, y] } of cars) {
     const wide = c.measureText(driver.code).width;
     const old = slots.get(n);
@@ -177,8 +259,9 @@ export function drawRace(c: Ctx, l: MapLayout, scene: Scene, slots: NameSlots, s
       const box: Box = [dx > 0 ? x + gap : dx < 0 ? x - gap - wide : x - wide / 2, y + dy * (dx ? 11 : radius + 11) - high / 2, wide, high];
       if (box[0] < 3 || box[1] < 3 || box[0] + wide > w - 3 || box[1] + high > h - 3 || names.some((o) => hit(box, o))) return;
       const onCars = cars.filter((o) => o.n !== n && hit(box, [o.at[0] - radius, o.at[1] - radius, 2 * radius, 2 * radius])).length;
-      const onTrack = l.line.filter(([u, v]) => hit(box, [u - 1, v - 1, 2, 2])).length;
-      const cost = side * 0.1 + (old?.side === side ? 0 : 9) + 12 * onCars + Math.min(4, onTrack * 2);
+      const onLabels = labels.filter((o) => hit(box, o)).length;
+      const onTrack = lines.filter(([u, v]) => hit(box, [u - 1, v - 1, 2, 2])).length;
+      const cost = side * 0.1 + (old?.side === side ? 0 : 9) + 6 * onLabels + 12 * onCars + Math.min(4, onTrack * 2);
       if (!best || cost < best.cost) best = { cost, side, box };
     });
     if (!best) continue;
@@ -221,7 +304,7 @@ export function drawBattle(c: Ctx, l: MapLayout, scene: Scene, { pair, colours, 
   const { small } = l;
   const [a, b] = pair;
   const lap = sharedLap(race.laps, pair, t);
-  drawBand(c, l, race);
+  drawBand(c, l, race, small ? 12 : 18, '#2f2f3f');
 
   c.lineWidth = small ? 7 : 10;
   for (const { from, to, path } of l.sections) {
@@ -234,7 +317,7 @@ export function drawBattle(c: Ctx, l: MapLayout, scene: Scene, { pair, colours, 
   }
   c.globalAlpha = 1;
 
-  drawLines(c, l, race);
+  drawLines(c, l, [0, ...(race.timing?.lines ?? [])]);
 
   const rowOf = (n: number, number: number) => race.laps.get(n)?.find((r) => r.lap === number);
   c.textAlign = 'center';
