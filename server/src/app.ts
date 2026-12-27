@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
 import { config } from './config.ts';
+import { EDGE_CACHE } from './middleware/edgeCache.ts';
 import { errorHandler, notFound } from './middleware/errorHandler.ts';
 import { analyticsRouter } from './routes/analytics.ts';
 import { authRouter } from './routes/auth.ts';
@@ -32,6 +33,12 @@ export function createApp(opts: { clientDir?: string } = {}) {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
+  // Nothing from the API may be kept unless send() says so.
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
@@ -54,7 +61,7 @@ export function createApp(opts: { clientDir?: string } = {}) {
     app.use('/assets', (_req, res) => {
       res.sendStatus(404);
     });
-    app.get('/{*splat}', (_req, res) => res.sendFile('index.html', { root: clientDir }));
+    app.get('/{*splat}', (_req, res) => res.sendFile('index.html', { root: clientDir, headers: EDGE_CACHE }));
   }
 
   app.use(errorHandler);
