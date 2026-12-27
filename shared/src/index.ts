@@ -326,9 +326,12 @@ export interface BoardRow {
   compound: string | null;
 }
 
+export type TrackStatus = 'GREEN' | 'YELLOW' | 'DOUBLE YELLOW' | 'VSC' | 'SAFETY CAR' | 'RED' | 'CHEQUERED';
+
 export interface ReplayBoard {
   t: number;
   lap: number;
+  status: TrackStatus;
   rows: BoardRow[];
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadedSession } from '../src/services/replay/store.ts';
 import { type Emit, ReplayEngine } from '../src/sockets/replayEngine.ts';
-import { boardAt, type ReplayData } from '../src/services/replay/transform.ts';
+import { boardAt, type ReplayData, trackStatusAt } from '../src/services/replay/transform.ts';
 
 const DURATION = 120_000;
 
@@ -80,6 +80,44 @@ describe('boardAt', () => {
     expect(boardAt(data, 30_000).rows.map((r) => r.compound)).toEqual(['SOFT', 'MEDIUM']);
     expect(boardAt(data, 70_000).rows.find((r) => r.n === 2)?.compound).toBe('HARD');
     expect(boardAt(data, 70_000).lap).toBe(2);
+  });
+});
+
+describe('trackStatusAt', () => {
+  const flag = (t: number, name: string, message: string) => ({ t, category: 'Flag', flag: name, message });
+  const other = (t: number, category: string, message: string) => ({ t, category, flag: null, message });
+
+  it('is green until a sector goes yellow, and shows the worst sector until each one clears', () => {
+    const events = [
+      flag(10, 'YELLOW', 'YELLOW IN TRACK SECTOR 11'),
+      flag(20, 'DOUBLE YELLOW', 'DOUBLE YELLOW IN TRACK SECTOR 12'),
+      flag(30, 'CLEAR', 'CLEAR IN TRACK SECTOR 12'),
+      flag(40, 'CLEAR', 'CLEAR IN TRACK SECTOR 11'),
+    ];
+    expect([0, 10, 20, 30, 40].map((t) => trackStatusAt(events, t))).toEqual(['GREEN', 'YELLOW', 'DOUBLE YELLOW', 'YELLOW', 'GREEN']);
+  });
+
+  it('keeps a safety car out through sector flags and its own ending message, until the track is clear', () => {
+    const events = [
+      other(10, 'SafetyCar', 'SAFETY CAR DEPLOYED'),
+      flag(20, 'CLEAR', 'CLEAR IN TRACK SECTOR 3'),
+      other(30, 'SafetyCar', 'SAFETY CAR IN THIS LAP'),
+      flag(40, 'CLEAR', 'TRACK CLEAR'),
+      other(50, 'SafetyCar', 'VSC DEPLOYED'),
+      other(60, 'SafetyCar', 'VSC ENDING'),
+      flag(70, 'CLEAR', 'TRACK CLEAR'),
+    ];
+    expect([10, 20, 30, 40, 50, 60, 70].map((t) => trackStatusAt(events, t))).toEqual(['SAFETY CAR', 'SAFETY CAR', 'SAFETY CAR', 'GREEN', 'VSC', 'VSC', 'GREEN']);
+  });
+
+  it('lifts a red flag when the session restarts, and ignores flags shown to one car', () => {
+    const events = [
+      flag(10, 'RED', 'RED FLAG'),
+      flag(20, 'BLUE', 'WAVED BLUE FLAG FOR CAR 23 (ALB)'),
+      other(30, 'SessionStatus', 'SESSION STARTED'),
+      flag(40, 'CHEQUERED', 'CHEQUERED FLAG'),
+    ];
+    expect([10, 20, 30, 40].map((t) => trackStatusAt(events, t))).toEqual(['RED', 'RED', 'GREEN', 'CHEQUERED']);
   });
 });
 

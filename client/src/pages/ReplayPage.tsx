@@ -1,4 +1,4 @@
-import type { DriverCard, ReplayEvent } from '@f1/shared';
+import type { DriverCard, ReplayEvent, TrackStatus } from '@f1/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
@@ -22,6 +22,16 @@ const FLAG_TONE: Record<string, string> = {
   GREEN: 'border-green-600 bg-green-950/50',
   CLEAR: 'border-green-600 bg-green-950/50',
   BLUE: 'border-blue-500 bg-blue-950/50',
+};
+
+const STATUS: Record<TrackStatus, { label: string; tone: string }> = {
+  GREEN: { label: 'Green flag', tone: FLAG_TONE.GREEN! },
+  YELLOW: { label: 'Yellow flag', tone: FLAG_TONE.YELLOW! },
+  'DOUBLE YELLOW': { label: 'Double yellow flag', tone: FLAG_TONE['DOUBLE YELLOW']! },
+  VSC: { label: 'Virtual safety car', tone: FLAG_TONE.YELLOW! },
+  'SAFETY CAR': { label: 'Safety car', tone: FLAG_TONE.YELLOW! },
+  RED: { label: 'Red flag', tone: FLAG_TONE.RED! },
+  CHEQUERED: { label: 'Chequered flag', tone: 'border-zinc-300 bg-zinc-800' },
 };
 
 function toneOf(e: ReplayEvent) {
@@ -128,7 +138,7 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [meta, playing, duration, play, pause, seek]);
 
-  const latest = events[0];
+  const status = board && STATUS[board.status];
   const selectedDriver = meta?.drivers.find((d) => d.n === selected) ?? null;
   // The replay knows drivers by number and code; the season's list adds the name and team their photo is filed under.
   const season = meta ? new Date(meta.session.startsAt).getUTCFullYear() : 0;
@@ -159,9 +169,9 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
       {meta && (
         <>
           <div className="mb-4 grid gap-3 sm:flex sm:flex-wrap sm:items-center">
-            <p className={`rounded border px-3 py-2 text-sm transition-colors duration-500 sm:max-w-xl ${latest ? toneOf(latest) : 'border-zinc-800'}`} role="status">
-              <span key={latest?.t} className="block motion-safe:animate-rise">
-                {latest ? latest.message : 'No race-control messages yet.'}
+            <p className={`rounded border px-3 py-2 text-sm transition-colors duration-500 sm:max-w-xl ${status?.tone ?? 'border-zinc-800'}`} role="status">
+              <span key={status?.label} className="block motion-safe:animate-rise">
+                {status?.label ?? 'Waiting for track status…'}
               </span>
             </p>
             <div className="flex min-w-56 flex-1 items-center gap-3">
@@ -205,6 +215,42 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
               </div>
               <div className="h-[60vh] min-h-72 rounded-lg border border-zinc-800 bg-zinc-950 p-2">
                 <TrackMap meta={meta} buffer={buffer} state={state} selected={selected} track={track} hideRetired={hideRetired} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg border border-zinc-800 p-3">
+                <button
+                  type="button"
+                  onClick={() => (playing ? pause() : play())}
+                  className="min-w-20 rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hi"
+                >
+                  {playing ? 'Pause' : 'Play'}
+                </button>
+                <div role="group" aria-label="Playback speed" className="flex gap-1">
+                  {SPEEDS.map((x) => (
+                    <button
+                      key={x}
+                      type="button"
+                      aria-pressed={state?.speed === x}
+                      onClick={() => r.setSpeed(x)}
+                      className={`relative rounded px-2 py-1 font-mono text-sm ${state?.speed === x ? 'text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
+                    >
+                      {state?.speed === x && <ActivePill id="replay-speed" className="inset-0 bg-accent" />}
+                      <span className="relative">{x}×</span>
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="range"
+                  aria-label="Replay position"
+                  min={0}
+                  max={duration}
+                  step={1000}
+                  value={Math.round(t)}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  className="min-w-40 flex-1 accent-accent"
+                />
+                <span className="font-mono text-sm tabular-nums">
+                  {formatClock(t)} / {formatClock(duration)}
+                </span>
               </div>
             </div>
 
@@ -336,43 +382,6 @@ function ReplayView({ sessionKey }: { sessionKey: number }) {
             </h2>
             <StrategyTimeline meta={meta} board={board} selected={selected} onSelect={(n) => setSelected(selected === n ? null : n)} />
           </section>
-
-          <div className="mt-6 flex flex-wrap items-center gap-4 rounded-lg border border-zinc-800 p-3">
-            <button
-              type="button"
-              onClick={() => (playing ? pause() : play())}
-              className="min-w-20 rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink hover:bg-accent-hi"
-            >
-              {playing ? 'Pause' : 'Play'}
-            </button>
-            <div role="group" aria-label="Playback speed" className="flex gap-1">
-              {SPEEDS.map((x) => (
-                <button
-                  key={x}
-                  type="button"
-                  aria-pressed={state?.speed === x}
-                  onClick={() => r.setSpeed(x)}
-                  className={`relative rounded px-2 py-1 font-mono text-sm ${state?.speed === x ? 'text-accent-ink' : 'bg-zinc-800 hover:bg-zinc-700'}`}
-                >
-                  {state?.speed === x && <ActivePill id="replay-speed" className="inset-0 bg-accent" />}
-                  <span className="relative">{x}×</span>
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              aria-label="Replay position"
-              min={0}
-              max={duration}
-              step={1000}
-              value={Math.round(t)}
-              onChange={(e) => seek(Number(e.target.value))}
-              className="min-w-40 flex-1 accent-accent"
-            />
-            <span className="font-mono text-sm tabular-nums">
-              {formatClock(t)} / {formatClock(duration)}
-            </span>
-          </div>
         </>
       )}
     </section>

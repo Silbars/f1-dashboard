@@ -1,4 +1,4 @@
-import type { BoardRow, ReplayBoard, ReplayDriver, ReplayEvent, ReplaySample } from '@f1/shared';
+import type { BoardRow, ReplayBoard, ReplayDriver, ReplayEvent, ReplaySample, TrackStatus } from '@f1/shared';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { ODriver, OInterval, OLap, OLocation, OPosition, ORaceControl, OStint } from '../openf1.ts';
 
@@ -77,6 +77,28 @@ export function buildReplayData(
   };
 }
 
+/** The flag in force at time t. Yellows are raised and cleared per sector; the rest covers the whole track. */
+export function trackStatusAt(events: ReplayEvent[], t: number): TrackStatus {
+  let whole: TrackStatus = 'GREEN';
+  const sectors = new Map<string, TrackStatus>();
+  for (const e of events) {
+    if (e.t > t) break;
+    const sector = /SECTOR (\d+)/.exec(e.message)?.[1];
+    if (e.flag === 'YELLOW' || e.flag === 'DOUBLE YELLOW') sectors.set(sector ?? '', e.flag);
+    else if (e.flag === 'CLEAR' && sector) sectors.delete(sector);
+    else if (e.flag === 'CLEAR' || e.flag === 'GREEN') {
+      whole = 'GREEN';
+      sectors.clear();
+    } else if (e.flag === 'RED' || e.flag === 'CHEQUERED') whole = e.flag;
+    // "VSC ENDING" and "SAFETY CAR IN THIS LAP" change nothing: the track is not clear yet.
+    else if (e.category === 'SafetyCar' && e.message.includes('DEPLOYED')) whole = /VSC|VIRTUAL/.test(e.message) ? 'VSC' : 'SAFETY CAR';
+    else if (whole === 'RED' && e.category === 'SessionStatus' && /STARTED|RESUMED/.test(e.message)) whole = 'GREEN';
+  }
+  if (whole !== 'GREEN') return whole;
+  const yellows = [...sectors.values()];
+  return yellows.includes('DOUBLE YELLOW') ? 'DOUBLE YELLOW' : (yellows[0] ?? 'GREEN');
+}
+
 /** The order, gaps and tyres at time t. Each list is sorted by t, so the scans stop at t. */
 export function boardAt(d: ReplayData, t: number): ReplayBoard {
   const position = new Map<number, number>();
@@ -101,7 +123,7 @@ export function boardAt(d: ReplayData, t: number): ReplayBoard {
     return { n, position: p, gap, interval, compound: stint ? stint[3] : null };
   });
   rows.sort((a, b) => a.position - b.position);
-  return { t, lap: Math.max(0, ...lapOf.values()), rows };
+  return { t, lap: Math.max(0, ...lapOf.values()), status: trackStatusAt(d.events, t), rows };
 }
 
 export function toDrivers(rows: ODriver[]): ReplayDriver[] {

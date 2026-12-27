@@ -124,7 +124,7 @@ export class ReplayEngine {
 
   private emitBoard() {
     const board: ReplayBoard = boardAt(this.session.data, this.t);
-    const json = JSON.stringify([board.lap, board.rows]);
+    const json = JSON.stringify([board.lap, board.status, board.rows]);
     if (json === this.lastBoard || this.now() - this.lastBoardAt < BOARD_MIN_GAP_MS) return;
     this.lastBoard = json;
     this.lastBoardAt = this.now();
