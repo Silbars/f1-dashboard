@@ -3,11 +3,9 @@
 An unofficial Formula 1 fan dashboard: the season's schedule, results, standings, drivers and teams in one place, a **race replay track map** with every car moving around the circuit, and accounts to follow a favourite driver and team. Every page is open to everyone; an account is optional. Built as an end-term project.
 
 - **Live site:** https://f1.seturia.dev
-- **Backup site:** https://f1-dashboard-5yf2.onrender.com
-- **Demo video:** https://drive.google.com/drive/folders/1qo-5K9Kv4PWYXyE9ijZavSUZ6z4_QsRv?usp=sharing
 - **Repository:** https://github.com/Silbars/f1-dashboard
 
-> The live site is self-hosted behind a Cloudflare Tunnel. If it is offline, use the backup on Render's free tier, which sleeps when idle: the first visit can take up to a minute, and the app shows a "Waking up the server…" banner meanwhile. The two sites have separate databases, so an account on one does not work on the other.
+> The live site is self-hosted behind a Cloudflare Tunnel.
 
 ## Problem statement
 
@@ -24,13 +22,14 @@ The server sits between the browser and the two APIs. It queues and caches every
 
 ## Features
 
-- **Home**: a live countdown to the next session, season progress (rounds completed out of the total), the top 10 of the drivers' and constructors' standings, and, when logged in, your favourite driver and team with their current position and points.
+- **Home**: a live countdown to the next session, the next race's circuit, season progress (rounds completed out of the total), the latest winner, the top 10 of the drivers' and constructors' standings, and, when logged in, your favourite driver and team with their current position and points.
 - **Schedule**: a large map with a numbered pin per circuit, which gives way to the track as a raised white line once you zoom in, a details panel for the chosen race (flag, circuit, dates, every session in your time or the circuit's, winner and pole) and a sideways row of race cards with a "Sprint" tag, a Completed / Next / Upcoming status and the circuit layout. Choosing a race flies the map to its circuit, and a compass dial turns the map: drag it round for any direction, click it for north. A season selector goes back to 1950. Each round links to its results.
-- **Results** (`/results`): a season overview with a Grand Prix table (winner, pole and sprint winner per round) and a driver matrix of points or positions by round, switchable between combined, Grand Prix and sprint. Each round also has its own page with race, sprint and qualifying results, switchable with tabs.
-- **Standings**: drivers' and constructors' championship tables for any season, linking to each driver's or team's page.
+- **Results** (`/results`): a season overview with cards for the season's leaders (most wins, poles, podiums, longest win streak and more), a Grand Prix table (winner, pole and sprint winner per round) and a driver matrix of points or positions by round, switchable between combined, Grand Prix and sprint. Each round also has its own page with race, sprint and qualifying results, switchable with tabs, under a podium of the top three with the fastest lap, or the first four on the grid for qualifying.
+- **Standings**: drivers' and constructors' championship tables for any season, linking to each driver's or team's page, with charts of points and position by round. Pointing at a round on a chart shows the table as it stood then.
 - **Drivers and Teams**: cards laid out like the ones on formula1.com, with its driver photos, number lettering, cars and team logos from 2024 on (earlier seasons use OpenF1 headshots, or the driver's code), and a detail page per driver (round-by-round grid, finish, status and points) and per team (its drivers and best finish per round). Teams are shown in their team colours.
 - **Head-to-Head** (`/head-to-head`): every pair of team-mates with their photos, and bars in the team colours showing how often each was ahead of the other in qualifying and in races. Pick a pair, or any two drivers of a season, to compare points (race and sprint), wins, podiums, non-finishes, how often each finished ahead in the race and in qualifying, and a race-by-race table of who was ahead and by how many places. It starts with the top two of the championship.
 - **Race replay** (`/replay`): the Race, and the Sprint on sprint weekends, of the 3 most recent Grand Prix weekends. A full-window player with three views. **Race** has every car on a track map drawn from real GPS data, with turn numbers, sectors, the direction of travel and the active aero zones, the running order, the closest battles and race control. **Battle** compares two drivers: the map is coloured by who was quicker in each of 14 sections, beside their live speeds, sector times, mini-sectors and the gap around the lap. **Timing** is the full timing screen. Play, pause, seek and 1×–16× speed; Space plays and pauses, ← and → jump 10 seconds; clicking a driver or a close battle opens the comparison. Nothing on screen gives away what happens later in the race.
+- **Team colours**: pick a team in the sidebar to give the app its colours, car and logo. Until you do, it uses your favourite team's, or F1 red.
 - **Accounts**: register, log in and log out; pick a favourite driver and team on the profile page; delete the account. Accounts are optional: only the profile page needs one.
 - **Resilience**: if the upstream data source fails, the app serves the last saved copy and shows a "Showing saved data" notice instead of an error.
 
@@ -40,7 +39,7 @@ The server sits between the browser and the two APIs. It queues and caches every
 | -------- | ----------------------------------------------------------------------------- |
 | Language | TypeScript everywhere, run directly by Node 26 on the server (no build step)  |
 | Server   | Express 5, Socket.io 4, Mongoose 9 (MongoDB), Zod validation, JWT in an httpOnly cookie, bcrypt, Helmet, express-rate-limit |
-| Client   | React 19, Vite, React Router 7, TanStack Query 5, Tailwind CSS 4, Canvas 2D, socket.io-client |
+| Client   | React 19, Vite, React Router 7, TanStack Query 5, Tailwind CSS 4, Motion, Mapbox GL, Canvas 2D, socket.io-client |
 | Tests    | Vitest, Supertest, mongodb-memory-server                                      |
 | Ops      | Docker, Cloudflare Tunnel, Render (free web service), MongoDB Atlas, GitHub Actions, gitleaks |
 
@@ -75,23 +74,25 @@ GitHub Actions (Mon + Tue) ──► POST /api/internal/warm ──► stores th
 3. **Playback.** Each viewer gets their own `ReplayEngine` on the `/replay` Socket.io namespace (`server/src/sockets/`). The server owns the clock: every 250 ms it moves "now" forward by the elapsed time × speed and sends the next 2 seconds × speed of samples ahead of time, the leaderboard when it changes (at most once a second) and any new race-control messages. A missing minute is fetched from OpenF1 on demand, with a "Loading" notice if it takes longer than 300 ms.
 4. **Drawing.** The browser keeps the samples in a buffer and, on every animation frame, draws each car where it was at "now", placing it partway between the two samples either side (linear interpolation) so movement is smooth at 60 frames per second. Across a gap of more than 2 seconds the car is held still.
 5. **Comparing two drivers.** OpenF1 gives three sector times per lap but not where on the track the timing lines are, so the warm job measures it (`server/src/services/replay/shape.ts`): it finds where the cars were when their sector times ended and takes the middle value. A lap is then turned into 401 times, one for each 1/400 of the way round, pinned to the official sector times. The browser compares two of those (`client/src/lib/battle.ts`). With about four positions a second, 14 sections is as fine as the data can honestly go, and a section closer than 0.05 seconds is shown in grey.
-6. **Active aero zones.** No data feed has them, so `client/src/features/replay/aero.ts` lists them by hand for each race: where they start comes from Formula 1's circuit maps, and where they end from where the race's fastest lap braked. A newly stored race shows none until a line is added for it.
-6. **Accessibility.** The canvases have `role="img"` and a label; the Timing view is a real `<table>` and is their text equivalent. All controls are labelled buttons, the speed buttons report `aria-pressed`, and the position slider is a native range input.
+6. **Turns and pit lane.** Turn numbers come from MultiViewer's circuit map, which uses the same coordinates as OpenF1, and the pit lane is the path of the car with the quickest pit stop. The server looks both up when a race is first opened and stores them with it, so the first viewer sees them appear a little after the map.
+7. **Active aero zones.** No data feed has them, so `client/src/features/replay/aero.ts` lists them by hand for each race: where they start comes from Formula 1's circuit maps, and where they end from where the race's fastest lap braked. A newly stored race shows none until a line is added for it.
+8. **Accessibility.** The canvases have `role="img"` and a label; the Timing view is a real `<table>` and is their text equivalent. All controls are labelled buttons, the speed buttons report `aria-pressed`, and the position slider is a native range input.
 
 | Socket event | Direction | Payload |
 | ------------ | --------- | ------- |
 | `replay:join` | client → server | `{ sessionKey }` |
-| `replay:meta` | server → client | `{ session, drivers, outline }` |
+| `replay:meta` | server → client | `{ session, drivers, outline, stints, track }` (`track` is `null` until its details are stored) |
+| `replay:track` | server → client | `{ corners, pitLane, retired }`, sent once when they have been looked up |
 | `replay:play`, `replay:pause` | client → server | – |
 | `replay:seek` | client → server | `{ t }` (ms since lights out, clamped to the race) |
 | `replay:speed` | client → server | `{ x: 1 \| 2 \| 4 \| 8 \| 16 }` |
 | `replay:state` | server → client | `{ playing, speed, t, reset }` on every control change |
 | `replay:frames` | server → client | `{ samples: [driver, t, x, y, speed?][] }` |
-| `replay:board` | server → client | `{ t, lap, rows: [{ n, position, gap, interval, before, compound }] }` (`before`: gap and interval half a minute earlier) |
+| `replay:board` | server → client | `{ t, lap, status, rows: [{ n, position, gap, interval, before, compound }] }` (`before`: gap and interval half a minute earlier) |
 | `replay:feed` | server → client | `[{ t, category, flag, message }]`: everything race control has said so far, on joining and after a seek |
 | `replay:event` | server → client | `{ t, category, flag, message }`: one new message |
 | `replay:buffering` | server → client | `{ on }` |
-| `replay:error` | server → client | `{ code, message }` (`VALIDATION`, `NOT_FOUND`, `INTERNAL`) |
+| `replay:error` | server → client | `{ code, message }` (`VALIDATION`, `NOT_FOUND`, `NOT_JOINED`, `INTERNAL`) |
 
 Every client payload is validated with Zod; bad input gets `replay:error` and the socket keeps working. Closing the tab stops that viewer's engine.
 
@@ -151,6 +152,8 @@ Requirements: Node.js 26 or later, npm, and a MongoDB database (a free [MongoDB 
    openssl rand -hex 32
    ```
 
+   For the map on the Schedule page, also add `VITE_MAPBOX_TOKEN=` with a public [Mapbox](https://www.mapbox.com) token. Without it the page shows the circuit's outline instead.
+
 3. Start the API server (port 3000) and, in a second terminal, the client dev server (port 5173, which proxies `/api` and `/socket.io` to the server):
 
    ```bash
@@ -183,20 +186,21 @@ Requirements: Node.js 26 or later, npm, and a MongoDB database (a free [MongoDB 
 
 ### Environment variables
 
-Read and validated at startup in `server/src/config.ts`; the server refuses to start if a value is invalid.
+The server reads and validates its variables at startup in `server/src/config.ts` and refuses to start if a value is invalid. `VITE_MAPBOX_TOKEN` is only used by the client build.
 
 | Variable      | Required | Default                        | Purpose                                                                 |
 | ------------- | -------- | ------------------------------ | ----------------------------------------------------------------------- |
 | `MONGODB_URI` | yes (in practice) | `mongodb://localhost:27017/f1` | MongoDB connection string.                                     |
 | `JWT_SECRET`  | yes      | –                              | Signs login tokens. At least 32 characters (`openssl rand -hex 32`).    |
 | `WARM_TOKEN`  | for the warm endpoint | –                 | Bearer token for `/api/internal/warm`. At least 32 characters. If unset, the endpoint always answers `401`. |
+| `VITE_MAPBOX_TOKEN` | no | –                       | Public Mapbox token for the Schedule map. Read by Vite when the client is built, so rebuild after changing it; for Docker, pass it as a build argument. |
 | `PORT`        | no       | `3000`                         | HTTP port.                                                              |
-| `NODE_ENV`    | no       | `development`                  | `development`, `test` or `production`. In production the server serves the built client, sets secure cookies and trusts Render's proxy. |
+| `NODE_ENV`    | no       | `development`                  | `development`, `test` or `production`. In production the server serves the built client, sets secure cookies and trusts the proxy in front of it. |
 
 ## Deployment
 
 - **Self-hosted** (https://f1.seturia.dev): the app, its own MongoDB and `cloudflared` run in Docker, and the tunnel makes the site public without opening any router ports. Updating is manual: pull `main` and rebuild the containers.
-- **Render blueprint** (`render.yaml`): one free Docker web service with a `/api/health` health check that redeploys on every commit to `main`. `JWT_SECRET` and `WARM_TOKEN` are generated by Render; `MONGODB_URI` is entered once in the Render dashboard. No secrets are stored in the repository.
+- **Render blueprint** (`render.yaml`): one free Docker web service with a `/api/health` health check that redeploys on every commit to `main`. `JWT_SECRET` and `WARM_TOKEN` are generated by Render; `MONGODB_URI` and `VITE_MAPBOX_TOKEN` are entered once in the Render dashboard. The free tier sleeps when idle, so the first visit can take up to a minute; the app shows a "Waking up the server…" banner meanwhile. No secrets are stored in the repository.
 - **Dockerfile**: a two-stage build. The first stage builds the client with Vite; the second installs only production dependencies, copies the server source and the built client, and runs `node server/src/index.ts` as the unprivileged `node` user.
 - **CI** (`.github/workflows/ci.yml`): on every push and pull request, gitleaks scans the full git history for secrets, then `npm ci`, `npm run typecheck` and `npm test` run on Node 26.
 - **Weekly replay warm** (`.github/workflows/warm.yml`): every Monday and Tuesday at 06:00 UTC (and on demand), it calls `POST /api/internal/warm`, retrying while Render wakes up, then polls the status once a minute until the job finishes. Polling also keeps the free instance awake for the job. It needs two repository secrets: `APP_URL` (the site's address, no trailing slash) and `WARM_TOKEN`, which must equal the value Render generated.
@@ -214,7 +218,7 @@ Read and validated at startup in `server/src/config.ts`; the server refuses to s
 | One shared queue per upstream API | Keeps every request inside each API's published limits, even when many pages load at once.                                |
 | Replays stored ahead of time      | A full race is about 200 OpenF1 requests (positions and speeds for each minute), which takes 7 minutes at 30 requests per minute. Storing them weekly means a viewer never waits on OpenF1. |
 | Weekly warm from GitHub Actions   | Render's free instance sleeps, so the server can't schedule its own jobs; an external cron wakes it and keeps it awake while the job runs. |
-| Minute chunks, gzipped JSON       | Positions compress to about a third of their JSON size, and a minute is a natural unit to fetch on demand and to seek into. A whole race is about 4 MB, so 3 weekends fit easily in Atlas's free 512 MB. |
+| Minute chunks, gzipped JSON       | Positions compress to about a third of their JSON size, and a minute is a natural unit to fetch on demand and to seek into. A whole race is about 5 MB, so 3 weekends fit easily in Atlas's free 512 MB. |
 | Server owns the replay clock      | Play, pause, seek and speed have one source of truth, and the server knows exactly which samples to send next. The browser times the clock with its own `performance.now()`, so a wrong computer clock can't shift playback. |
 | Interpolate in the browser        | Positions arrive about 4 times a second but the screen draws 60 times a second; blending between samples makes movement smooth without sending more data. |
 | Team colours keyed by constructor id | OpenF1 and Jolpica name teams differently ("Red Bull Racing" vs "Red Bull"), so names can't be matched reliably. The colours are a short hand-kept list in `server/src/services/teamColours.ts`; a new team shows a grey fallback until it is added. |
@@ -231,9 +235,10 @@ Read and validated at startup in `server/src/config.ts`; the server refuses to s
 
 - **[Jolpica-F1](https://github.com/jolpica/jolpica-f1)**: schedules, results, standings, drivers and teams, through its Ergast-compatible API at `api.jolpi.ca`. Thanks to the Jolpica maintainers for keeping the Ergast data alive.
 - **[OpenF1](https://openf1.org)**: car positions and speeds, laps, sector times, gaps, tyre stints, race-control messages and team colours for the race replay, plus driver headshots and circuit outlines for the cards and the schedule, on its free tier. Used non-commercially.
+- **[MultiViewer](https://multiviewer.app)**: turn numbers and positions for the replay map, from its unofficial circuit API.
+- **[Mapbox](https://www.mapbox.com)**: the map on the Schedule page.
 - **[bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)**: surveyed circuit traces, used once to measure where each OpenF1 outline sits on the map (`client/src/lib/trackOnMap.ts`).
 - **[flagcdn.com](https://flagcdn.com)**: the country flags on the Schedule, saved as small PNGs in `client/public/flags`.
-
 - **[formula1.com](https://www.formula1.com)**: driver photos, number lettering, car images, team logos and the Formula1 typeface used across the app, loaded from its servers (`client/src/lib/f1Media.ts`). The card background patterns (`client/public/f1`) and round flags (`client/public/flags/round`) are saved copies.
 
 These images, logos and the typeface belong to Formula 1 and the teams; using them needs their permission.
