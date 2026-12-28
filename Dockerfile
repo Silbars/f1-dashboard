@@ -9,7 +9,7 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY shared shared
 COPY client client
-# Vite bakes VITE_ variables into the page at build time. Render passes a dashboard env var into a Docker build only when it is declared here.
+# Vite bakes VITE_ variables into the page at build time. Pass this one as a build argument.
 ARG VITE_MAPBOX_TOKEN
 RUN npm run build -w client
 
