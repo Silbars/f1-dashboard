@@ -2,7 +2,6 @@ import type { TrackStatus } from '@f1/shared';
 import { ArrowLeftIcon } from '@phosphor-icons/react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { WakingBanner } from '../components/Layout';
 import { ErrorState } from '../components/States';
 import { BattlePanel } from '../features/replay/BattlePanel';
 import { ControlBar } from '../features/replay/ControlBar';
@@ -16,7 +15,6 @@ import { Tower } from '../features/replay/Tower';
 import { TrackMap } from '../features/replay/TrackMap';
 import { useReplay } from '../features/replay/useReplay';
 import { clockAt } from '../lib/replay';
-import { useMe } from '../lib/useMe';
 
 const VIEWS: [View, string][] = [
   ['race', 'Race'],
@@ -56,14 +54,12 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
         <Exit />
         <h1 className="font-f1 text-[17px] font-medium">{title}</h1>
       </header>
-      <WakingBanner />
       <main className="p-5">{children}</main>
     </div>
   );
 }
 
 function ReplayView({ sessionKey }: { sessionKey: number }) {
-  useMe(); // a request WakingBanner can see: it knows nothing of the socket
   const r = useReplay(sessionKey);
   const { meta, track, state, board, events, buffer, error } = r;
   const drivers = useDrivers(meta);

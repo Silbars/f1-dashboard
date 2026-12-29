@@ -1,10 +1,9 @@
 # Demo video checklist
 
-Target length: 4–6 minutes. Record the live site: https://f1-dashboard-5yf2.onrender.com
+Target length: 4–6 minutes. Record the live site: https://f1.seturia.dev
 
 ## Before recording
 
-- [ ] **Wake Render 2 minutes early.** Open the live site (or `https://f1-dashboard-5yf2.onrender.com/api/health`) and wait for it to load. The free tier sleeps when idle; the first request can take about a minute.
 - [ ] **Warm the pages you will show** by opening each one once (Home, Schedule, a results page, both standings, a driver, a team, Head-to-Head, `/replay`), so nothing waits on the upstream API while you record.
 - [ ] **Check the replays.** `/replay` should list the 3 newest weekends. Open the race you will show, press play for a few seconds, then reload, so its first minutes are already in the server's memory. Pick a moment worth seeking to (the start, a safety car, a pit-stop window) and note its time on the clock.
 - [ ] **Test account ready.** Register a demo account in advance (a made-up email such as `demo@example.com`, not a real password you use elsewhere). Write down which favourite driver and team you will pick. For the register shot, have a second made-up email ready.
@@ -12,14 +11,13 @@ Target length: 4–6 minutes. Record the live site: https://f1-dashboard-5yf2.on
 - [ ] **Browser zoom** at 110–125% so the tables are readable in the video. Close other tabs, hide bookmarks, turn off notifications.
 - [ ] Use a fresh browser profile or private window so autofill and extensions don't show up.
 - [ ] Open the GitHub repository in a second tab for the closing shot.
-- [ ] Never show `.env`, the Render environment page, the GitHub secrets page or the Atlas connection string on screen.
+- [ ] Never show `.env` or any token or connection string on screen.
 
 ## Shot list
 
 | # | Show | Say |
 | - | ---- | --- |
-| 1 | The live site's Home page, logged out. | "This is my F1 dashboard, an unofficial fan site built as my end-term project. It's a MERN app in TypeScript, deployed on Render." |
-| 2 | **Waking server.** Explain over the Home page (or show a short clip recorded earlier from a cold start, with the "Waking up the server…" banner). | "It runs on Render's free tier, which sleeps when idle. If a request takes more than five seconds, the app shows this 'Waking up the server' banner instead of a blank page." |
+| 1 | The live site's Home page, logged out. | "This is my F1 dashboard, an unofficial fan site built as my end-term project. It's a MERN app in TypeScript, self-hosted in Docker behind a Cloudflare Tunnel." |
 | 3 | Home: the countdown, the season progress bar, the two top-10 tables. | "Home counts down to the next session in your local time, shows how much of the season is done, and the top ten in both championships." |
 | 4 | Schedule: click a few round cards so the map flies to each circuit, point at a "Sprint" tag and the session times, change the season selector to an older year and back. | "The schedule maps every round, with each session in local time. I can go back to any season since 1950." |
 | 5 | Pick a finished round, then "Full results". Switch the Race, Sprint and Qualifying tabs (use a sprint weekend). | "Each round has race, sprint and qualifying results." |
@@ -36,8 +34,8 @@ Target length: 4–6 minutes. Record the live site: https://f1-dashboard-5yf2.on
 | 15 | Open the profile page, pick a favourite driver and team. Go back to Home and show the favourites card with their position and points. | "Logged in, I can pick a favourite driver and team, and Home shows how they're doing." |
 | 16 | Log out, then log in again with the prepared demo account; show its favourites on Home. | "Log out and log back in, and the favourites are still there." |
 | 17 | Profile → "Delete my account" on the account made in shot 14, confirm. | "Users can delete their account and data." |
-| 18 | **How the data gets there.** Show the README's architecture and race replay sections. | "Results and standings come from the Jolpica API through a rate-limited queue and are cached in MongoDB; if Jolpica is down, the app shows the saved copy with a notice instead of an error. Replays come from OpenF1: a GitHub Actions job runs every Monday and Tuesday, stores the newest weekends minute by minute, compressed, and deletes the oldest." |
-| 19 | GitHub repo: the README, the Actions tab with a green CI run and a green "Weekly replay warm" run. | "CI runs a gitleaks secret scan, the type checker and the tests on every push. No secrets are in the repo." |
+| 18 | **How the data gets there.** Show the README's architecture and race replay sections. | "Results and standings come from the Jolpica API through a rate-limited queue and are cached in MongoDB; if Jolpica is down, the app shows the saved copy with a notice instead of an error. Replays come from OpenF1: a scheduled job runs every Monday and Tuesday, stores the newest weekends minute by minute, compressed, and deletes the oldest." |
+| 19 | GitHub repo: the README, the Actions tab with a green CI run. | "CI runs a gitleaks secret scan, the type checker and the tests on every push. No secrets are in the repo." |
 | 20 | Back to the site footer. | "Next up: pit-stop analytics, and live mode during a race. Thanks for watching." Footer reads: unofficial fan project, not associated with Formula 1, the FIA or Formula One Management. |
 
 ## After recording

@@ -2,8 +2,7 @@ import { motion } from 'motion/react';
 import { type CSSProperties, Suspense, useLayoutEffect, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { applyLivery, LIVERIES, type Livery, liveryById, liveryTeam, readStoredLivery } from '../lib/livery';
-import { useMe } from '../lib/useMe';
-import { Disclaimer, WakingBanner } from './Layout';
+import { Disclaimer } from './Layout';
 import { PageErrorBoundary } from './States';
 
 // The teams racing now: F1 red is not a team, and Sauber became Audi.
@@ -32,7 +31,6 @@ function Lane({ livery, i }: { livery: Livery; i: number }) {
 
 /** Log in and register fill the window, without the sidebar: the form beside this season's grid. */
 export function AuthLayout() {
-  useMe(); // Wakes a sleeping server while the visitor types, and tells WakingBanner about it.
   useLayoutEffect(() => applyLivery(liveryById(readStoredLivery())), []);
   return (
     <div className="flex min-h-dvh flex-col md:grid md:grid-cols-[minmax(24rem,2fr)_3fr]">
@@ -43,7 +41,6 @@ export function AuthLayout() {
         ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <WakingBanner />
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-5 text-sm">
           <Link to="/" className="flex items-center gap-2.5 font-f1 text-lg font-medium">
             <span aria-hidden className="grid size-8 place-items-center rounded-md bg-accent font-sans text-sm font-black text-accent-ink">

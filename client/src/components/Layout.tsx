@@ -14,7 +14,7 @@ import {
 import { useIsFetching, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { motion } from 'motion/react';
-import { type CSSProperties, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { api } from '../lib/api';
 import { GarageCar, GaragePaint, TeamMenu } from './Garage';
@@ -84,23 +84,6 @@ function LoadingBar() {
     <div aria-hidden className="absolute inset-x-0 top-0 h-1 overflow-hidden motion-reduce:hidden">
       <div className="h-full animate-sweep bg-linear-to-r from-transparent via-white/90 to-transparent" />
     </div>
-  );
-}
-
-/** Render's free tier sleeps; the first request can take about a minute. */
-export function WakingBanner() {
-  const fetching = useIsFetching() > 0;
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    if (!fetching) return setSlow(false);
-    const t = setTimeout(() => setSlow(true), 5000);
-    return () => clearTimeout(t);
-  }, [fetching]);
-  if (!slow) return null;
-  return (
-    <p role="status" className="bg-zinc-800 px-4 py-2 text-center text-sm">
-      Waking up the server… this can take up to a minute on the first visit.
-    </p>
   );
 }
 
@@ -300,7 +283,6 @@ export function Layout({ account }: { account?: ReactNode }) {
       </motion.aside>
 
       <div className="flex min-w-0 flex-1 flex-col bg-(--surface) md:relative md:my-2 md:mr-2 md:overflow-hidden md:rounded-2xl md:border md:border-white/10">
-        <WakingBanner />
         {/* layoutScroll: table rows that swap places would jump by the distance scrolled without it. */}
         <motion.div layoutScroll tabIndex={-1} {...panelScroll} className="flex flex-1 flex-col outline-none md:min-h-0 md:scroll-pt-18 md:overflow-y-auto">
         <main className="flex-1">
